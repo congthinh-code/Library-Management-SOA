@@ -14,6 +14,7 @@ export interface BookCopyInfo {
   id: string | number;
   bookId: string | number;
   barcode?: string;
+  copyCode?: string;
   status: string;
 }
 
@@ -28,11 +29,11 @@ export class CatalogClientService {
   ) {
     this.baseUrl = this.configService.get<string>(
       'CATALOG_SERVICE_URL',
-      'http://localhost:3002/api/v1',
+      'http://localhost:3002',
     );
   }
 
-  async getAndValidateCopy(
+  async getCopyById(
     bookCopyId: string,
     authHeader?: string,
   ): Promise<BookCopyInfo> {
@@ -63,18 +64,10 @@ export class CatalogClientService {
         );
       }
 
-      const currentStatus = (copy.status || '').toUpperCase();
-      if (currentStatus !== 'AVAILABLE') {
-        throw new ConflictException(
-          `Bản sao sách (ID: ${bookCopyId}) hiện có trạng thái [${currentStatus}], không thể cho mượn.`,
-        );
-      }
-
       return copy;
     } catch (error) {
       if (
         error instanceof NotFoundException ||
-        error instanceof ConflictException ||
         error instanceof BadGatewayException
       ) {
         throw error;
@@ -88,7 +81,7 @@ export class CatalogClientService {
       }
 
       this.logger.error(
-        `Lỗi kết nối Catalog Service khi kiểm tra bookCopyId=${bookCopyId}: ${axiosError.message}`,
+        `Lỗi kết nối Catalog Service khi lấy bookCopyId=${bookCopyId}: ${axiosError.message}`,
       );
       throw new BadGatewayException(
         'Không thể kiểm tra thông tin bản sao sách từ Catalog Service.',
@@ -96,9 +89,23 @@ export class CatalogClientService {
     }
   }
 
+  async getAndValidateCopy(
+    bookCopyId: string,
+    authHeader?: string,
+  ): Promise<BookCopyInfo> {
+    const copy = await this.getCopyById(bookCopyId, authHeader);
+    const currentStatus = (copy.status || '').toUpperCase();
+    if (currentStatus !== 'AVAILABLE') {
+      throw new ConflictException(
+        `Bản sao sách (ID: ${bookCopyId}) hiện có trạng thái [${currentStatus}], không thể cho mượn.`,
+      );
+    }
+    return copy;
+  }
+
   async updateCopyStatus(
     bookCopyId: string,
-    status: 'BORROWED' | 'AVAILABLE',
+    status: 'BORROWED' | 'AVAILABLE' | 'DAMAGED' | 'LOST',
     authHeader?: string,
   ): Promise<void> {
     try {
