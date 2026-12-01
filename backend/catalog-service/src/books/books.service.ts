@@ -1,4 +1,4 @@
-import {Injectable, BadRequestException, NotFoundException,} from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, In } from 'typeorm';
 import { ConflictException } from '@nestjs/common';
@@ -17,7 +17,7 @@ export class BooksService {
     private readonly bookRepository: Repository<Book>,
 
     private readonly dataSource: DataSource,
-  ) {}
+  ) { }
 
   async create(createBookDto: CreateBookDto) {
     const {
@@ -45,8 +45,8 @@ export class BooksService {
 
       const authors = uniqueAuthorIds.length
         ? await manager.find(Author, {
-            where: { author_id: In(uniqueAuthorIds) },
-          })
+          where: { author_id: In(uniqueAuthorIds) },
+        })
         : [];
 
       if (authors.length !== uniqueAuthorIds.length) {
@@ -118,14 +118,14 @@ export class BooksService {
         BookAuthor,
         'bookAuthor',
         'bookAuthor.book_id = book.book_id',
-        )
-        .leftJoin(
+      )
+      .leftJoin(
         Author,
         'author',
         'author.author_id = bookAuthor.author_id',
-        );
+      );
 
-        if (search?.trim()) {
+    if (search?.trim()) {
       query.andWhere(
         '(book.title LIKE :search OR book.isbn LIKE :search OR author.name LIKE :search)',
         { search: `%${search.trim()}%` },
@@ -158,9 +158,9 @@ export class BooksService {
         publishedYear: book.published_year,
         category: book.category
           ? {
-              id: book.category.category_id,
-              name: book.category.name,
-            }
+            id: book.category.category_id,
+            name: book.category.name,
+          }
           : null,
       })),
       meta: {
@@ -172,30 +172,30 @@ export class BooksService {
     };
   }
 
-    async findOne(id: string) {
+  async findOne(id: string) {
     if (!/^[1-9]\d*$/.test(id)) {
-        throw new BadRequestException('ID sách không hợp lệ');
+      throw new BadRequestException('ID sách không hợp lệ');
     }
 
     const book = await this.bookRepository.findOne({
-        where: { book_id: id },
-        relations: {
+      where: { book_id: id },
+      relations: {
         category: true,
-        },
+      },
     });
 
     if (!book) {
-        throw new NotFoundException('Không tìm thấy sách');
+      throw new NotFoundException('Không tìm thấy sách');
     }
 
     const bookAuthors = await this.dataSource
-        .getRepository(BookAuthor)
-        .find({
+      .getRepository(BookAuthor)
+      .find({
         where: { book_id: id },
-        });
+      });
 
     return {
-        data: {
+      data: {
         id: book.book_id,
         title: book.title,
         isbn: book.isbn,
@@ -203,34 +203,34 @@ export class BooksService {
         publisher: book.publisher,
         publishedYear: book.published_year,
         category: book.category
-            ? {
-                id: book.category.category_id,
-                name: book.category.name,
-            }
-            : null,
+          ? {
+            id: book.category.category_id,
+            name: book.category.name,
+          }
+          : null,
         authorIds: bookAuthors.map((item) => item.author_id),
         createdAt: book.created_at,
         updatedAt: book.updated_at,
-        },
-        message: 'Success',
+      },
+      message: 'Success',
     };
-    }
+  }
 
-    async update(id: string, updateBookDto: UpdateBookDto) {
+  async update(id: string, updateBookDto: UpdateBookDto) {
     if (!/^[1-9]\d*$/.test(id)) {
-        throw new BadRequestException('ID sách không hợp lệ');
+      throw new BadRequestException('ID sách không hợp lệ');
     }
 
     return this.dataSource.transaction(async (manager) => {
-        const book = await manager.findOne(Book, {
+      const book = await manager.findOne(Book, {
         where: { book_id: id },
-        });
+      });
 
-        if (!book) {
+      if (!book) {
         throw new NotFoundException('Không tìm thấy sách');
-        }
+      }
 
-        const {
+      const {
         title,
         isbn,
         description,
@@ -238,96 +238,96 @@ export class BooksService {
         publishedYear,
         categoryId,
         authorIds,
-        } = updateBookDto;
+      } = updateBookDto;
 
-        if (title !== undefined) book.title = title;
-        if (isbn !== undefined) book.isbn = isbn;
-        if (description !== undefined) book.description = description;
-        if (publisher !== undefined) book.publisher = publisher;
-        if (publishedYear !== undefined) {
+      if (title !== undefined) book.title = title;
+      if (isbn !== undefined) book.isbn = isbn;
+      if (description !== undefined) book.description = description;
+      if (publisher !== undefined) book.publisher = publisher;
+      if (publishedYear !== undefined) {
         book.published_year = publishedYear;
-        }
+      }
 
-        if (categoryId !== undefined) {
+      if (categoryId !== undefined) {
         const category = await manager.findOne(Category, {
-            where: { category_id: categoryId },
+          where: { category_id: categoryId },
         });
 
         if (!category) {
-            throw new NotFoundException('Danh mục không tồn tại');
+          throw new NotFoundException('Danh mục không tồn tại');
         }
 
         book.category = category;
-        }
+      }
 
-        await manager.save(Book, book);
+      await manager.save(Book, book);
 
-        if (authorIds !== undefined) {
+      if (authorIds !== undefined) {
         const uniqueAuthorIds = [...new Set(authorIds)];
 
         const authors = uniqueAuthorIds.length
-            ? await manager.find(Author, {
-                where: { author_id: In(uniqueAuthorIds) },
-            })
-            : [];
+          ? await manager.find(Author, {
+            where: { author_id: In(uniqueAuthorIds) },
+          })
+          : [];
 
         if (authors.length !== uniqueAuthorIds.length) {
-            throw new BadRequestException(
+          throw new BadRequestException(
             'Một hoặc nhiều tác giả không tồn tại',
-            );
+          );
         }
 
         await manager.delete(BookAuthor, {
-            book_id: id,
+          book_id: id,
         });
 
         if (authors.length > 0) {
-            const bookAuthors = authors.map((author) =>
+          const bookAuthors = authors.map((author) =>
             manager.create(BookAuthor, {
-                book_id: id,
-                author_id: author.author_id,
+              book_id: id,
+              author_id: author.author_id,
             }),
-            );
+          );
 
-            await manager.save(BookAuthor, bookAuthors);
+          await manager.save(BookAuthor, bookAuthors);
         }
-        }
+      }
 
-        return {
+      return {
         message: 'Book updated successfully',
-        };
+      };
     });
+  }
+
+  async remove(id: string) {
+    if (!/^[1-9]\d*$/.test(id)) {
+      throw new BadRequestException('ID sách không hợp lệ');
     }
 
-    async remove(id: string) {
-  if (!/^[1-9]\d*$/.test(id)) {
-    throw new BadRequestException('ID sách không hợp lệ');
-  }
-
-  const book = await this.bookRepository.findOne({
-    where: { book_id: id },
-  });
-
-  if (!book) {
-    throw new NotFoundException('Không tìm thấy sách');
-  }
-
-  const copyCount = await this.dataSource
-    .getRepository(BookCopy)
-    .count({
-      where: { book: { book_id: id } },
+    const book = await this.bookRepository.findOne({
+      where: { book_id: id },
     });
 
-  if (copyCount > 0) {
-    throw new ConflictException(
-  'Không thể xóa sách vì sách vẫn còn bản sao trong thư viện',
-);
+    if (!book) {
+      throw new NotFoundException('Không tìm thấy sách');
+    }
+
+    const copyCount = await this.dataSource
+      .getRepository(BookCopy)
+      .count({
+        where: { book: { book_id: id } },
+      });
+
+    if (copyCount > 0) {
+      throw new ConflictException(
+        'Không thể xóa sách vì sách vẫn còn bản sao trong thư viện',
+      );
+    }
+
+    await this.bookRepository.remove(book);
+
+    return {
+      message: 'Book deleted successfully',
+    };
   }
-
-  await this.bookRepository.remove(book);
-
-  return {
-    message: 'Book deleted successfully',
-  };
-}
 }

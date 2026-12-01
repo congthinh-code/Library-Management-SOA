@@ -1,10 +1,13 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BookCopy } from './entities/book-copy.entity';
-import { BookCopiesController } from './book-copies.controller';
+import { Book } from '../books/entities/book.entity';
+import { BookCopiesController, BookCopiesByBookController, } from './book-copies.controller';
+import { BookCopiesService } from './book-copies.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([BookCopy])],
-  controllers: [BookCopiesController],
+  imports: [TypeOrmModule.forFeature([BookCopy, Book])],
+  controllers: [BookCopiesController, BookCopiesByBookController],
+  providers: [BookCopiesService],
 })
 export class BookCopiesModule {}

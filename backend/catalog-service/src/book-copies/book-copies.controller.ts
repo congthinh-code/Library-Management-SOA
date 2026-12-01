@@ -1,15 +1,9 @@
-import {
-  BadRequestException,
-  Body,
-  Controller,
-  Get,
-  NotFoundException,
-  Param,
-  Patch,
-} from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, NotFoundException, Param, Patch, Post,} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { BookCopy } from './entities/book-copy.entity';
+import { BookCopiesService } from './book-copies.service';
+import { CreateBookCopyDto } from './dto/create-book-copy.dto';
 
 @Controller('copies')
 export class BookCopiesController {
@@ -74,5 +68,26 @@ export class BookCopiesController {
       },
       message: 'Cập nhật trạng thái bản sao sách thành công',
     };
+  }
+}
+
+
+@Controller('books/:bookId/copies')
+export class BookCopiesByBookController {
+  constructor(
+    private readonly bookCopiesService: BookCopiesService,
+  ) {}
+
+  @Get()
+  findByBook(@Param('bookId') bookId: string) {
+    return this.bookCopiesService.findByBook(bookId);
+  }
+
+  @Post()
+  create(
+    @Param('bookId') bookId: string,
+    @Body() dto: CreateBookCopyDto,
+  ) {
+    return this.bookCopiesService.create(bookId, dto);
   }
 }

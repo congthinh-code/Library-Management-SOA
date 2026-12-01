@@ -1,16 +1,20 @@
-import {Injectable, ConflictException, BadRequestException,} from '@nestjs/common';
+import { Injectable, ConflictException, BadRequestException, NotFoundException, } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-
 import { Category } from './entities/category.entity';
 import { CreateCategoryDto } from './dto/create-category.dto';
+import { UpdateCategoryDto } from './dto/update-category.dto';
+import { Book } from '../books/entities/book.entity';
 
 @Injectable()
 export class CategoriesService {
   constructor(
     @InjectRepository(Category)
     private readonly categoryRepository: Repository<Category>,
-  ) {}
+
+    @InjectRepository(Book)
+    private readonly bookRepository: Repository<Book>,
+  ) { }
 
   async findAll(
     page = 1,
@@ -100,6 +104,80 @@ export class CategoriesService {
         updatedAt: savedCategory.updated_at,
       },
       message: 'Category created successfully',
+    };
+  }
+
+  async update(id: string, updateCategoryDto: UpdateCategoryDto) {
+    if (!/^[1-9]\d*$/.test(id)) {
+      throw new BadRequestException('ID danh mục không hợp lệ');
+    }
+
+    const category = await this.categoryRepository.findOne({
+      where: { category_id: id },
+    });
+
+    if (!category) {
+      throw new NotFoundException('Không tìm thấy danh mục');
+    }
+
+    if (updateCategoryDto.name !== undefined) {
+      const existingCategory = await this.categoryRepository.findOne({
+        where: { name: updateCategoryDto.name },
+      });
+
+      if (
+        existingCategory &&
+        existingCategory.category_id !== category.category_id
+      ) {
+        throw new ConflictException('Tên danh mục đã tồn tại');
+      }
+    }
+
+    Object.assign(category, updateCategoryDto);
+
+    const updatedCategory = await this.categoryRepository.save(category);
+
+    return {
+      data: {
+        id: updatedCategory.category_id,
+        name: updatedCategory.name,
+        description: updatedCategory.description,
+        createdAt: updatedCategory.created_at,
+        updatedAt: updatedCategory.updated_at,
+      },
+      message: 'Category updated successfully',
+    };
+  }
+
+  async remove(id: string) {
+    if (!/^[1-9]\d*$/.test(id)) {
+      throw new BadRequestException('ID danh mục không hợp lệ');
+    }
+
+    const category = await this.categoryRepository.findOne({
+      where: { category_id: id },
+    });
+
+    if (!category) {
+      throw new NotFoundException('Không tìm thấy danh mục');
+    }
+
+    const bookCount = await this.bookRepository
+      .createQueryBuilder('book')
+      .innerJoin('book.category', 'category')
+      .where('category.category_id = :id', { id })
+      .getCount();
+
+    if (bookCount > 0) {
+      throw new ConflictException(
+        'Không thể xóa danh mục vì vẫn còn sách thuộc danh mục này',
+      );
+    }
+
+    await this.categoryRepository.remove(category);
+
+    return {
+      message: 'Category deleted successfully',
     };
   }
 }

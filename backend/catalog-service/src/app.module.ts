@@ -9,6 +9,7 @@ import { BookCopy } from './book-copies/entities/book-copy.entity';
 import { CategoriesModule } from './categories/categories.module';
 import { BooksModule } from './books/books.module';
 import { BookCopiesModule } from './book-copies/book-copies.module';
+import { AuthorsModule } from './authors/authors.module';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { BookCopiesModule } from './book-copies/book-copies.module';
       }),
     }),
     CategoriesModule,
+    AuthorsModule,
     BooksModule,
     BookCopiesModule,
   ],
