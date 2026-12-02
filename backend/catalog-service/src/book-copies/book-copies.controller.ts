@@ -1,9 +1,15 @@
-import { BadRequestException, Body, Controller, Get, NotFoundException, Param, Patch, Post,} from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  NotFoundException,
+  Param,
+  Patch,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { BookCopy } from './entities/book-copy.entity';
-import { BookCopiesService } from './book-copies.service';
-import { CreateBookCopyDto } from './dto/create-book-copy.dto';
 
 @Controller('copies')
 export class BookCopiesController {
@@ -12,34 +18,30 @@ export class BookCopiesController {
     private readonly bookCopyRepo: Repository<BookCopy>,
   ) {}
 
+  // GET /copies/stats
   @Get('stats')
   async getStats() {
+    const totalCopies = await this.bookCopyRepo.count();
+
     const rows = await this.bookCopyRepo
       .createQueryBuilder('copy')
       .select('copy.status', 'status')
       .addSelect('COUNT(*)', 'count')
       .groupBy('copy.status')
-      .getRawMany<{ status: string; count: string }>();
+      .getRawMany();
 
     const byStatus = Object.fromEntries(
       rows.map((row) => [row.status, Number(row.count)]),
     );
 
-    const totalCopies = Object.values(byStatus).reduce(
-      (sum, count) => sum + count,
-      0,
-    );
-
     return {
-      data: {
-        totalCopies,
-        availableCopies: byStatus['AVAILABLE'] ?? 0,
-        byStatus,
-      },
-      message: 'Success',
+      totalCopies,
+      availableCopies: byStatus['AVAILABLE'] ?? 0,
+      byStatus,
     };
   }
 
+  // GET /copies/:id
   @Get(':id')
   async findOne(@Param('id') id: string) {
     const copy = await this.bookCopyRepo.findOne({
@@ -50,7 +52,9 @@ export class BookCopiesController {
     });
 
     if (!copy) {
-      throw new NotFoundException(`Không tìm thấy bản sao sách với ID = ${id}`);
+      throw new NotFoundException(
+        `Không tìm thấy bản sao sách với ID = ${id}`,
+      );
     }
 
     return {
@@ -64,6 +68,7 @@ export class BookCopiesController {
     };
   }
 
+  // PATCH /copies/:id/status
   @Patch(':id/status')
   async updateStatus(
     @Param('id') id: string,
@@ -81,7 +86,9 @@ export class BookCopiesController {
     });
 
     if (!copy) {
-      throw new NotFoundException(`Không tìm thấy bản sao sách với ID = ${id}`);
+      throw new NotFoundException(
+        `Không tìm thấy bản sao sách với ID = ${id}`,
+      );
     }
 
     copy.status = status;
@@ -96,25 +103,5 @@ export class BookCopiesController {
       },
       message: 'Cập nhật trạng thái bản sao sách thành công',
     };
-  }
-}
-
-@Controller('books/:bookId/copies')
-export class BookCopiesByBookController {
-  constructor(
-    private readonly bookCopiesService: BookCopiesService,
-  ) {}
-
-  @Get()
-  findByBook(@Param('bookId') bookId: string) {
-    return this.bookCopiesService.findByBook(bookId);
-  }
-
-  @Post()
-  create(
-    @Param('bookId') bookId: string,
-    @Body() dto: CreateBookCopyDto,
-  ) {
-    return this.bookCopiesService.create(bookId, dto);
   }
 }
