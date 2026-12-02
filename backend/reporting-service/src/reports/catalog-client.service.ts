@@ -17,13 +17,10 @@ interface CatalogBooksResponse {
   };
 }
 
-interface CatalogCopiesStatsResponse {
-  data: {
-    totalCopies: number;
-    availableCopies: number;
-    byStatus: Record<string, number>;
-  };
-  message: string;
+export interface CatalogCopiesStatsResponse {
+  totalCopies: number;
+  availableCopies: number;
+  byStatus: Record<string, number>;
 }
 
 @Injectable()
@@ -72,7 +69,7 @@ export class CatalogClientService {
         ),
       );
 
-      return response.data.data;
+      return response.data;
     } catch {
       throw new ServiceUnavailableException(
         'Không thể lấy dữ liệu bản sao từ Catalog Service',
