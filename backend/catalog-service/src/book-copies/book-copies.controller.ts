@@ -12,13 +12,41 @@ export class BookCopiesController {
     private readonly bookCopyRepo: Repository<BookCopy>,
   ) {}
 
+  @Get('stats')
+  async getStats() {
+    const rows = await this.bookCopyRepo
+      .createQueryBuilder('copy')
+      .select('copy.status', 'status')
+      .addSelect('COUNT(*)', 'count')
+      .groupBy('copy.status')
+      .getRawMany<{ status: string; count: string }>();
+
+    const byStatus = Object.fromEntries(
+      rows.map((row) => [row.status, Number(row.count)]),
+    );
+
+    const totalCopies = Object.values(byStatus).reduce(
+      (sum, count) => sum + count,
+      0,
+    );
+
+    return {
+      data: {
+        totalCopies,
+        availableCopies: byStatus['AVAILABLE'] ?? 0,
+        byStatus,
+      },
+      message: 'Success',
+    };
+  }
+
   @Get(':id')
   async findOne(@Param('id') id: string) {
     const copy = await this.bookCopyRepo.findOne({
       where: { copy_id: id },
       relations: {
         book: true,
-    },
+      },
     });
 
     if (!copy) {
@@ -49,7 +77,7 @@ export class BookCopiesController {
       where: { copy_id: id },
       relations: {
         book: true,
-    },
+      },
     });
 
     if (!copy) {
@@ -70,7 +98,6 @@ export class BookCopiesController {
     };
   }
 }
-
 
 @Controller('books/:bookId/copies')
 export class BookCopiesByBookController {
