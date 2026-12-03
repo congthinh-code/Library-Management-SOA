@@ -1,4 +1,3 @@
-
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -15,8 +14,8 @@ export class Author {
   @Column({ type: 'nvarchar', length: 150 })
   name: string;
 
-@Column({ type: 'nvarchar', length: 'MAX', nullable: true })
-biography: string | null;
+  @Column({ type: 'nvarchar', nullable: true })
+  biography: string | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'datetime2' })
   created_at: Date;

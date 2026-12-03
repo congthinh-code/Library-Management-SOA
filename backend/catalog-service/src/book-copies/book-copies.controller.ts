@@ -18,17 +18,43 @@ export class BookCopiesController {
     private readonly bookCopyRepo: Repository<BookCopy>,
   ) {}
 
+  // GET /copies/stats
+  @Get('stats')
+  async getStats() {
+    const totalCopies = await this.bookCopyRepo.count();
+
+    const rows = await this.bookCopyRepo
+      .createQueryBuilder('copy')
+      .select('copy.status', 'status')
+      .addSelect('COUNT(*)', 'count')
+      .groupBy('copy.status')
+      .getRawMany();
+
+    const byStatus = Object.fromEntries(
+      rows.map((row) => [row.status, Number(row.count)]),
+    );
+
+    return {
+      totalCopies,
+      availableCopies: byStatus['AVAILABLE'] ?? 0,
+      byStatus,
+    };
+  }
+
+  // GET /copies/:id
   @Get(':id')
   async findOne(@Param('id') id: string) {
     const copy = await this.bookCopyRepo.findOne({
       where: { copy_id: id },
       relations: {
         book: true,
-    },
+      },
     });
 
     if (!copy) {
-      throw new NotFoundException(`Không tìm thấy bản sao sách với ID = ${id}`);
+      throw new NotFoundException(
+        `Không tìm thấy bản sao sách với ID = ${id}`,
+      );
     }
 
     return {
@@ -42,6 +68,7 @@ export class BookCopiesController {
     };
   }
 
+  // PATCH /copies/:id/status
   @Patch(':id/status')
   async updateStatus(
     @Param('id') id: string,
@@ -55,11 +82,13 @@ export class BookCopiesController {
       where: { copy_id: id },
       relations: {
         book: true,
-    },
+      },
     });
 
     if (!copy) {
-      throw new NotFoundException(`Không tìm thấy bản sao sách với ID = ${id}`);
+      throw new NotFoundException(
+        `Không tìm thấy bản sao sách với ID = ${id}`,
+      );
     }
 
     copy.status = status;
