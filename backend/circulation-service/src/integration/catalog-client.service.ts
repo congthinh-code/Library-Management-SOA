@@ -18,6 +18,13 @@ export interface BookCopyInfo {
   status: string;
 }
 
+export interface BookAvailabilityInfo {
+  bookId: string;
+  title?: string;
+  totalCopies: number;
+  availableCopies: number;
+}
+
 @Injectable()
 export class CatalogClientService {
   private readonly logger = new Logger(CatalogClientService.name);
@@ -31,6 +38,95 @@ export class CatalogClientService {
       'CATALOG_SERVICE_URL',
       'http://localhost:3002',
     );
+  }
+
+  async getBookAvailability(
+    bookId: string,
+    authHeader?: string,
+  ): Promise<BookAvailabilityInfo> {
+    try {
+      const headers: Record<string, string> = {};
+      if (authHeader) {
+        headers['Authorization'] = authHeader;
+      }
+
+      const response = await firstValueFrom(
+        this.httpService.get(`${this.baseUrl}/books/${bookId}`, {
+          headers,
+          timeout: 5000,
+        }),
+      );
+
+      const raw = response.data?.data ?? response.data;
+      const resolvedBookId = raw?.id ?? raw?.book_id ?? raw?.bookId;
+
+      if (!raw || resolvedBookId === undefined || resolvedBookId === null) {
+        throw new NotFoundException(
+          `Không tìm thấy đầu sách với ID = ${bookId}.`,
+        );
+      }
+
+      // Kiểm tra danh sách bản sao hoặc thống kê số lượng khả dụng trả về từ GET /books/:id
+      const copiesList: Array<Record<string, any>> | null = Array.isArray(
+        raw.copies,
+      )
+        ? raw.copies
+        : Array.isArray(raw.bookCopies)
+          ? raw.bookCopies
+          : null;
+
+      if (copiesList !== null) {
+        const availableCount = copiesList.filter(
+          (c) => String(c.status || '').toUpperCase() === 'AVAILABLE',
+        ).length;
+
+        return {
+          bookId: String(resolvedBookId),
+          title: raw.title,
+          totalCopies: copiesList.length,
+          availableCopies: availableCount,
+        };
+      }
+
+      if (
+        raw.availableCopies !== undefined &&
+        raw.totalCopies !== undefined
+      ) {
+        return {
+          bookId: String(resolvedBookId),
+          title: raw.title,
+          totalCopies: Number(raw.totalCopies),
+          availableCopies: Number(raw.availableCopies),
+        };
+      }
+
+      // TODO: Nếu Catalog Service GET /books/:id chưa trả kèm mảng copies/bookCopies hoặc availableCopies,
+      // cần bổ sung relation copies trong BooksService.findOne(id) hoặc thêm endpoint GET /books/:id/copies.
+      throw new BadGatewayException(
+        `API GET /books/${bookId} của Catalog Service chưa trả về danh sách bản sao (copies) để kiểm tra tình trạng khả dụng.`,
+      );
+    } catch (error) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadGatewayException
+      ) {
+        throw error;
+      }
+
+      const axiosError = error as AxiosError;
+      if (axiosError.response?.status === 404) {
+        throw new NotFoundException(
+          `Không tìm thấy đầu sách với ID = ${bookId}.`,
+        );
+      }
+
+      this.logger.error(
+        `Lỗi kết nối Catalog Service khi kiểm tra bookId=${bookId}: ${axiosError.message}`,
+      );
+      throw new BadGatewayException(
+        'Không thể kiểm tra thông tin đầu sách từ Catalog Service.',
+      );
+    }
   }
 
   async getCopyById(
@@ -105,7 +201,7 @@ export class CatalogClientService {
 
   async updateCopyStatus(
     bookCopyId: string,
-    status: 'BORROWED' | 'AVAILABLE' | 'DAMAGED' | 'LOST',
+    status: 'BORROWED' | 'AVAILABLE' | 'RESERVED' | 'DAMAGED' | 'LOST',
     authHeader?: string,
   ): Promise<void> {
     try {

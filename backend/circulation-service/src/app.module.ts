@@ -5,9 +5,12 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { getDatabaseConfig } from './config/database.config.js';
 import { IntegrationModule } from './integration/integration.module.js';
+import { FinesModule } from './modules/fines/fines.module.js';
 import { LoansModule } from './modules/loans/loans.module.js';
 import { RenewalsModule } from './modules/renewals/renewals.module.js';
+import { ReservationsModule } from './modules/reservations/reservations.module.js';
 import { ReturnsModule } from './modules/returns/returns.module.js';
+import { ViolationsModule } from './modules/violations/violations.module.js';
 
 @Module({
   imports: [
@@ -25,6 +28,9 @@ import { ReturnsModule } from './modules/returns/returns.module.js';
     LoansModule,
     ReturnsModule,
     RenewalsModule,
+    ReservationsModule,
+    ViolationsModule,
+    FinesModule,
   ],
   controllers: [AppController],
   providers: [AppService],
