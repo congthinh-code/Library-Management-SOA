@@ -58,8 +58,9 @@ services:
       - "3000:3000"
     environment:
       PORT: 3000
-      CIRCULATION_SERVICE_HOST: circulation-service # Kết nối TCP tới container circulation-service
-      CIRCULATION_SERVICE_PORT: 3004
+      CIRCULATION_SERVICE_URL: http://circulation-service:3004
+      CIRCULATION_SERVICE_API_PREFIX: /api/v1
+      CIRCULATION_SERVICE_TIMEOUT_MS: 10000
       JWT_SECRET: change-this-secret-in-env
     depends_on:
       - circulation-service
