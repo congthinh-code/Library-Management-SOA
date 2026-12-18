@@ -3,6 +3,8 @@ import { HttpModule } from '@nestjs/axios';
 import { ReportsController } from './reports.controller';
 import { ReportsService } from './reports.service';
 import { CatalogClientService } from './catalog-client.service';
+import { ReaderClientService } from './reader-client.service';
+import { CirculationClientService } from './circulation-client.service';
 
 @Module({
   imports: [
@@ -12,6 +14,11 @@ import { CatalogClientService } from './catalog-client.service';
     }),
   ],
   controllers: [ReportsController],
-  providers: [ReportsService, CatalogClientService],
+  providers: [
+    ReportsService,
+    CatalogClientService,
+    ReaderClientService,
+    CirculationClientService,
+  ],
 })
 export class ReportsModule {}
