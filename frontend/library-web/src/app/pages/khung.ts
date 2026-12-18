@@ -21,6 +21,20 @@ import { AuthService } from '../core/athu';
         <a routerLink="/categories" routerLinkActive="active">Danh mục sách</a>
         <a routerLink="/authors" routerLinkActive="active">Tác giả</a>
         <a routerLink="/book-copies" routerLinkActive="active">Bản sao sách</a>
+        <a
+          routerLink="/circulation/loans"
+          routerLinkActive="active"
+          *ngIf="auth.coVaiTro('ADMIN','STAFF')"
+        >
+          Quản lý mượn trả
+        </a>
+        <a
+          routerLink="/circulation/returns"
+          routerLinkActive="active"
+          *ngIf="auth.coVaiTro('ADMIN','STAFF')"
+        >
+          Lịch sử trả sách
+        </a>
         <a routerLink="/ho-so" routerLinkActive="active" *ngIf="auth.coVaiTro('READER')">Hồ sơ của tôi</a>
       </nav>
       <button class="logout" (click)="thoat()">Đăng xuất</button>

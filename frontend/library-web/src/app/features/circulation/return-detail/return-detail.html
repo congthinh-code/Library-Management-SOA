@@ -1,0 +1,232 @@
+
+<div class="page">
+
+  <header class="page-head">
+    <div>
+      <div class="crumb">
+        NGHIỆP VỤ <span>/</span> MƯỢN TRẢ SÁCH
+      </div>
+
+      <h1>Chi tiết phiếu trả sách</h1>
+
+      <p class="sub">
+        Theo dõi thông tin giao dịch trả sách, tình trạng sách và các vi phạm liên quan.
+      </p>
+    </div>
+
+    <a routerLink="/circulation/returns" class="btn-secondary">
+      ← Quay lại
+    </a>
+  </header>
+
+  @if (loading()) {
+    <section class="panel state">
+      Đang tải thông tin phiếu trả...
+    </section>
+  }
+
+  @if (error()) {
+    <p class="alert err">{{ error() }}</p>
+  }
+
+  @if (!loading() && returnRecord(); as item) {
+
+    <!-- THÔNG TIN PHIẾU TRẢ -->
+    <section class="panel">
+
+      <div class="panel-top">
+        <h2>Thông tin phiếu trả</h2>
+
+        <span class="count">
+          Mã phiếu: #{{ item.returnId }}
+        </span>
+      </div>
+
+      <div class="detail-grid">
+
+        <div class="detail-item">
+          <label>MÃ PHIẾU MƯỢN</label>
+          <strong>{{ item.loanCode || item.loanId }}</strong>
+        </div>
+
+        <div class="detail-item">
+          <label>MÃ ĐỘC GIẢ</label>
+          <strong>#{{ item.readerId }}</strong>
+        </div>
+
+        <div class="detail-item">
+          <label>MÃ NHÂN VIÊN</label>
+          <strong>{{ item.staffId ?? 'Không có thông tin' }}</strong>
+        </div>
+
+        <div class="detail-item">
+          <label>TRẠNG THÁI PHIẾU MƯỢN</label>
+          <span class="loan-status">
+            {{ tenTrangThai(item.loanStatus) }}
+          </span>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- THÔNG TIN SÁCH -->
+    <section class="panel">
+
+      <div class="panel-top">
+        <h2>Thông tin sách được trả</h2>
+
+        <span
+          class="condition-badge"
+          [ngClass]="classTinhTrang(item.returnCondition)"
+        >
+          {{ tenTinhTrang(item.returnCondition) }}
+        </span>
+      </div>
+
+      <div class="detail-grid">
+
+        <div class="detail-item">
+          <label>MÃ SÁCH</label>
+          <strong>{{ item.bookId }}</strong>
+        </div>
+
+        <div class="detail-item">
+          <label>MÃ BẢN SAO</label>
+          <strong>{{ item.bookCopyId }}</strong>
+        </div>
+
+        <div class="detail-item">
+          <label>NGÀY MƯỢN</label>
+          <strong>{{ item.borrowDate | date:'dd/MM/yyyy HH:mm' }}</strong>
+        </div>
+
+        <div class="detail-item">
+          <label>HẠN TRẢ</label>
+          <strong>{{ item.dueDate | date:'dd/MM/yyyy HH:mm' }}</strong>
+        </div>
+
+        <div class="detail-item">
+          <label>NGÀY TRẢ THỰC TẾ</label>
+          <strong>{{ item.returnDate | date:'dd/MM/yyyy HH:mm' }}</strong>
+        </div>
+
+        <div class="detail-item">
+          <label>TRẠNG THÁI CHI TIẾT MƯỢN</label>
+          <strong>{{ tenTrangThai(item.status) }}</strong>
+        </div>
+
+      </div>
+
+      <div class="notes-section">
+        <label>GHI CHÚ</label>
+        <p>{{ item.notes || 'Không có ghi chú.' }}</p>
+      </div>
+
+    </section>
+
+    <!-- VI PHẠM VÀ TIỀN PHẠT -->
+    <section class="panel">
+
+      <div class="panel-top">
+        <h2>Vi phạm và tiền phạt</h2>
+
+        <span class="count">
+          {{ item.violations?.length ?? 0 }} vi phạm
+        </span>
+      </div>
+
+      @if (item.violations && item.violations.length > 0) {
+
+        <div class="violation-list">
+
+          @for (violation of item.violations; track violation.id) {
+
+            <div class="violation-card">
+
+              <div class="violation-top">
+                <div>
+                  <strong class="violation-code">
+                    {{ violation.violationCode }}
+                  </strong>
+
+                  <p class="desc">
+                    {{ tenLoaiViPham(violation.violationType) }}
+                  </p>
+                </div>
+
+                <span class="violation-status">
+                  {{ violation.status }}
+                </span>
+              </div>
+
+              <div class="detail-grid violation-grid">
+
+                <div class="detail-item">
+                  <label>SỐ NGÀY QUÁ HẠN</label>
+                  <strong>{{ violation.overdueDays }}</strong>
+                </div>
+
+                <div class="detail-item">
+                  <label>MÔ TẢ VI PHẠM</label>
+                  <strong>
+                    {{ violation.description || 'Không có mô tả' }}
+                  </strong>
+                </div>
+
+              </div>
+
+              @if (violation.fine) {
+
+                <div class="fine-section">
+
+                  <div class="panel-top">
+                    <h3>Thông tin tiền phạt</h3>
+                    <span class="fine-code">
+                      {{ violation.fine.fineCode }}
+                    </span>
+                  </div>
+
+                  <div class="detail-grid">
+
+                    <div class="detail-item">
+                      <label>SỐ TIỀN PHẠT</label>
+                      <strong class="fine-amount">
+                        {{ tinhTien(violation.fine.amount) }}
+                      </strong>
+                    </div>
+
+                    <div class="detail-item">
+                      <label>ĐÃ THANH TOÁN</label>
+                      <strong>
+                        {{ tinhTien(violation.fine.paidAmount) }}
+                      </strong>
+                    </div>
+
+                    <div class="detail-item">
+                      <label>TRẠNG THÁI</label>
+                      <strong>{{ violation.fine.status }}</strong>
+                    </div>
+
+                  </div>
+
+                </div>
+              }
+
+            </div>
+          }
+
+        </div>
+
+      } @else {
+
+        <div class="state empty">
+          Phiếu trả sách này không có vi phạm hoặc tiền phạt.
+        </div>
+
+      }
+
+    </section>
+
+  }
+
+</div>

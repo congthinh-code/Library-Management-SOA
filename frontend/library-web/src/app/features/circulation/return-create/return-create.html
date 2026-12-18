@@ -1,0 +1,250 @@
+
+<div class="page">
+
+  <header class="page-head">
+    <div>
+      <div class="crumb">
+        NGHIỆP VỤ <span>/</span> MƯỢN TRẢ SÁCH
+      </div>
+
+      <h1>Lập phiếu trả sách</h1>
+
+      <p class="sub">
+        Tiếp nhận sách được trả, kiểm tra tình trạng và ghi nhận thông tin trả sách.
+      </p>
+    </div>
+
+    <a routerLink="/circulation/returns" class="btn-secondary">
+      ← Quay lại
+    </a>
+  </header>
+
+  <!-- TÌM PHIẾU MƯỢN -->
+  <section class="panel">
+
+    <div class="panel-top">
+      <h2>Thông tin phiếu mượn</h2>
+    </div>
+
+    <div class="search-tools">
+
+      <div class="form-group search-input">
+        <label>Mã phiếu mượn</label>
+
+        <input
+          type="text"
+          [(ngModel)]="loanId"
+          placeholder="Nhập mã phiếu mượn cần trả..."
+          (keyup.enter)="taiPhieuMuon()"
+        />
+      </div>
+
+      <div class="form-group staff-input">
+        <label>Mã nhân viên</label>
+
+        <input
+          type="number"
+          min="1"
+          [(ngModel)]="staffId"
+          placeholder="Nhập mã nhân viên..."
+        />
+      </div>
+
+      <button
+        type="button"
+        class="btn-primary search-button"
+        [disabled]="loading()"
+        (click)="taiPhieuMuon()"
+      >
+        {{ loading() ? 'Đang tìm...' : 'Tìm phiếu mượn' }}
+      </button>
+
+    </div>
+
+    @if (error()) {
+      <p class="alert err">{{ error() }}</p>
+    }
+
+    @if (success()) {
+      <p class="alert success">{{ success() }}</p>
+    }
+
+  </section>
+
+  <!-- THÔNG TIN PHIẾU MƯỢN ĐÃ TÌM -->
+  @if (loan(); as currentLoan) {
+
+    <section class="panel">
+
+      <div class="panel-top">
+        <h2>Thông tin phiếu mượn đã chọn</h2>
+
+        <span class="loan-code">
+          {{ currentLoan.loanCode }}
+        </span>
+      </div>
+
+      <div class="detail-grid">
+
+        <div class="detail-item">
+          <label>MÃ PHIẾU MƯỢN</label>
+          <strong>{{ currentLoan.loanCode }}</strong>
+        </div>
+
+        <div class="detail-item">
+          <label>MÃ ĐỘC GIẢ</label>
+          <strong>#{{ currentLoan.readerId }}</strong>
+        </div>
+
+        <div class="detail-item">
+          <label>NGÀY MƯỢN</label>
+          <strong>
+            {{ currentLoan.borrowDate | date:'dd/MM/yyyy HH:mm' }}
+          </strong>
+        </div>
+
+        <div class="detail-item">
+          <label>HẠN TRẢ</label>
+          <strong>
+            {{ currentLoan.dueDate | date:'dd/MM/yyyy HH:mm' }}
+          </strong>
+        </div>
+
+        <div class="detail-item">
+          <label>TRẠNG THÁI</label>
+          <strong>{{ currentLoan.status }}</strong>
+        </div>
+
+        <div class="detail-item">
+          <label>SỐ SÁCH ĐƯỢC CHỌN TRẢ</label>
+          <strong class="selected-count">
+            {{ soSachDaChon() }}
+          </strong>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- DANH SÁCH BẢN SAO -->
+    <section class="panel">
+
+      <div class="panel-top">
+        <div>
+          <h2>Danh sách sách trả</h2>
+          <p class="panel-sub">
+            Chọn các bản sao được độc giả trả và cập nhật tình trạng tương ứng.
+          </p>
+        </div>
+
+        <span class="count">
+          {{ soSachDaChon() }} bản sao được chọn
+        </span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="center">CHỌN</th>
+              <th>STT</th>
+              <th>MÃ BẢN SAO</th>
+              <th>HẠN TRẢ</th>
+              <th>TÌNH TRẠNG SÁCH</th>
+              <th>GHI CHÚ</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @if (selections().length === 0) {
+              <tr>
+                <td colspan="6" class="state">
+                  Phiếu mượn không có bản sao nào đủ điều kiện trả.
+                </td>
+              </tr>
+            } @else {
+              @for (selection of selections(); track selection.bookCopyId; let i = $index) {
+                <tr>
+                  <td class="center">
+                    <input
+                      type="checkbox"
+                      [ngModel]="selection.selected"
+                      (ngModelChange)="capNhatLuaChon(i, { selected: $event })"
+                    />
+                  </td>
+
+                  <td>{{ i + 1 }}</td>
+
+                  <td>
+                    <strong class="copy-code">
+                      {{ selection.bookCopyId }}
+                    </strong>
+                  </td>
+
+                  <td>
+                    {{
+                      currentLoan.details.find(
+                        detail => detail.bookCopyId === selection.bookCopyId
+                      )?.dueDate | date:'dd/MM/yyyy HH:mm'
+                    }}
+                  </td>
+
+                  <td>
+                    <select
+                      class="condition-select"
+                      [ngModel]="selection.condition"
+                      (ngModelChange)="capNhatLuaChon(i, { condition: $event })"
+                    >
+                      <option value="GOOD">Tốt</option>
+                      <option value="DAMAGED">Hư hỏng</option>
+                      <option value="LOST">Mất</option>
+                    </select>
+                  </td>
+
+                  <td>
+                    <input
+                      class="notes-input"
+                      type="text"
+                      [ngModel]="selection.notes"
+                      (ngModelChange)="capNhatLuaChon(i, { notes: $event })"
+                      placeholder="Ghi chú tình trạng sách..."
+                    />
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="form-group overall-notes">
+        <label>Ghi chú chung</label>
+
+        <textarea
+          [(ngModel)]="notes"
+          rows="3"
+          placeholder="Nhập ghi chú chung cho phiếu trả sách..."
+        ></textarea>
+      </div>
+
+      <div class="form-actions">
+
+        <span class="selection-hint">
+          Đã chọn {{ soSachDaChon() }} bản sao để trả.
+        </span>
+
+        <button
+          type="button"
+          class="btn-primary"
+          [disabled]="submitting() || soSachDaChon() === 0"
+          (click)="xacNhanTraSach()"
+        >
+          {{ submitting() ? 'Đang xử lý...' : 'Xác nhận trả sách' }}
+        </button>
+
+      </div>
+
+    </section>
+  }
+
+</div>

@@ -1,0 +1,78 @@
+.loan-tools {
+  align-items: center;
+}
+
+.loan-tools input:not([type="checkbox"]) {
+  min-width: 190px;
+}
+
+.overdue-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #374151;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.overdue-filter input {
+  accent-color: #17365d;
+  width: 16px;
+  height: 16px;
+}
+
+.loan-code {
+  color: #17365d;
+  font-size: 13px;
+}
+
+.loan-status {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.loan-status.borrowed {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.loan-status.partial {
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.loan-status.returned {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.loan-status.overdue {
+  background: #fff0ef;
+  color: #dc2626;
+}
+
+.overdue-text {
+  color: #dc2626;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.normal-text {
+  color: #059669;
+  font-size: 13px;
+}
+
+@media (max-width: 768px) {
+  .loan-tools {
+    align-items: stretch;
+  }
+
+  .loan-tools input:not([type="checkbox"]),
+  .loan-tools select {
+    width: 100%;
+  }
+}
