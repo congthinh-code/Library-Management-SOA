@@ -12,6 +12,7 @@ import { LoanDetail } from './features/circulation/loan-detail/loan-detail';
 import { ReturnCreate } from './features/circulation/return-create/return-create';
 import { ReturnList } from './features/circulation/return-list/return-list';
 import { ReturnDetail } from './features/circulation/return-detail/return-detail';
+import { RenewalList } from './features/circulation/renewal-list/renewal-list';
 
 import { TongQuan } from './pages/tongquan';
 import { TaiKhoanPage } from './pages/taikhoan';
@@ -125,6 +126,12 @@ export const routes: Routes = [
       {
         path: 'circulation/returns/:id',
         component: ReturnDetail,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'STAFF'] }
+      },
+      {
+        path: 'circulation/renewals',
+        component: RenewalList,
         canActivate: [roleGuard],
         data: { roles: ['ADMIN', 'STAFF'] }
       },

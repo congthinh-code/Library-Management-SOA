@@ -1,0 +1,269 @@
+
+<div class="page">
+  <header class="page-head">
+    <div>
+      <div class="crumb">
+        NGHIỆP VỤ <span>/</span> MƯỢN TRẢ SÁCH
+      </div>
+
+      <h1>Quản lý gia hạn sách</h1>
+
+      <p class="sub">
+        Theo dõi, kiểm tra và xử lý các yêu cầu gia hạn thời gian mượn sách.
+      </p>
+    </div>
+  </header>
+
+  <section class="panel">
+    <div class="panel-top">
+      <h2>Danh sách yêu cầu gia hạn</h2>
+      <span class="count">{{ total() }} yêu cầu</span>
+    </div>
+
+    <div class="tools renewal-tools">
+      <select [(ngModel)]="selectedStatus">
+        <option value="">Tất cả trạng thái</option>
+        <option value="PENDING">Chờ duyệt</option>
+        <option value="APPROVED">Đã duyệt</option>
+        <option value="REJECTED">Đã từ chối</option>
+      </select>
+
+      <button
+        type="button"
+        class="btn-primary"
+        (click)="timKiem()"
+      >
+        Tìm kiếm
+      </button>
+
+      <button
+        type="button"
+        class="btn-secondary"
+        (click)="lamMoi()"
+      >
+        Làm mới
+      </button>
+    </div>
+
+    @if (error()) {
+      <p class="alert err">{{ error() }}</p>
+    }
+
+    @if (success()) {
+      <p class="alert success">{{ success() }}</p>
+    }
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>MÃ YÊU CẦU</th>
+            <th>MÃ PHIẾU MƯỢN</th>
+            <th>MÃ ĐỘC GIẢ</th>
+            <th>HẠN TRẢ CŨ</th>
+            <th>NGÀY XIN GIA HẠN</th>
+            <th>TRẠNG THÁI</th>
+            <th>NGÀY TẠO</th>
+            <th>THAO TÁC</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          @if (loading()) {
+            <tr>
+              <td colspan="8" class="state">
+                Đang tải danh sách yêu cầu gia hạn...
+              </td>
+            </tr>
+          } @else if (renewals().length === 0) {
+            <tr>
+              <td colspan="8" class="state">
+                Không có yêu cầu gia hạn nào.
+              </td>
+            </tr>
+          } @else {
+            @for (item of renewals(); track item.id) {
+              <tr>
+                <td class="code">#{{ item.id }}</td>
+
+                <td>
+                  {{ item.loanDetail?.loan?.loanCode || item.loanDetailId }}
+                </td>
+
+                <td>{{ item.readerId }}</td>
+
+                <td>{{ dinhDangNgay(item.previousDueDate) }}</td>
+
+                <td>{{ dinhDangNgay(item.requestedDueDate) }}</td>
+
+                <td>
+                  <span
+                    class="status"
+                    [ngClass]="classTrangThai(item.status)"
+                  >
+                    {{ tenTrangThai(item.status) }}
+                  </span>
+                </td>
+
+                <td>{{ dinhDangNgay(item.createdAt) }}</td>
+
+                <td>
+                  @if (item.status === 'PENDING') {
+                    <button
+                      type="button"
+                      class="btn-action"
+                      (click)="moXuLy(item)"
+                    >
+                      Xử lý
+                    </button>
+                  } @else {
+                    <span class="muted">Đã xử lý</span>
+                  }
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="pager">
+      <span>
+        Trang {{ page() }} / {{ totalPages() || 1 }}
+      </span>
+
+      <div>
+        <button
+          type="button"
+          class="btn-secondary"
+          [disabled]="page() <= 1 || loading()"
+          (click)="doiTrang(page() - 1)"
+        >
+          Trước
+        </button>
+
+        <button
+          type="button"
+          class="btn-secondary"
+          [disabled]="page() >= totalPages() || loading()"
+          (click)="doiTrang(page() + 1)"
+        >
+          Sau
+        </button>
+      </div>
+    </div>
+  </section>
+
+  @if (selectedRenewal(); as item) {
+    <div class="modal-backdrop" (click)="dongXuLy()">
+      <section
+        class="renewal-modal"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="modal-head">
+          <div>
+            <span class="modal-label">XỬ LÝ YÊU CẦU</span>
+            <h2>Yêu cầu gia hạn #{{ item.id }}</h2>
+          </div>
+
+          <button
+            type="button"
+            class="close-btn"
+            (click)="dongXuLy()"
+          >
+            ×
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <div class="info-grid">
+            <div class="info-item">
+              <span>Mã phiếu mượn</span>
+              <strong>
+                {{ item.loanDetail?.loan?.loanCode || item.loanDetailId }}
+              </strong>
+            </div>
+
+            <div class="info-item">
+              <span>Mã độc giả</span>
+              <strong>{{ item.readerId }}</strong>
+            </div>
+
+            <div class="info-item">
+              <span>Hạn trả hiện tại</span>
+              <strong>{{ dinhDangNgay(item.previousDueDate) }}</strong>
+            </div>
+
+            <div class="info-item">
+              <span>Ngày xin gia hạn</span>
+              <strong>{{ dinhDangNgay(item.requestedDueDate) }}</strong>
+            </div>
+          </div>
+
+          <div class="reason-box">
+            <label>Lý do xin gia hạn</label>
+            <p>{{ item.reason || 'Không có lý do được cung cấp.' }}</p>
+          </div>
+
+          <div class="form-group">
+            <label for="approvedDueDate">
+              Hạn trả mới khi duyệt
+            </label>
+
+            <input
+              id="approvedDueDate"
+              type="date"
+              [(ngModel)]="approvedDueDate"
+            />
+
+            <small>
+              Có thể giữ nguyên ngày đề xuất hoặc điều chỉnh theo chính sách gia hạn.
+            </small>
+          </div>
+
+          <div class="form-group">
+            <label for="rejectReason">
+              Lý do từ chối (nếu từ chối)
+            </label>
+
+            <textarea
+              id="rejectReason"
+              rows="3"
+              [(ngModel)]="rejectReason"
+              placeholder="Nhập lý do từ chối yêu cầu..."
+            ></textarea>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button
+            type="button"
+            class="btn-secondary"
+            [disabled]="processing()"
+            (click)="dongXuLy()"
+          >
+            Đóng
+          </button>
+
+          <button
+            type="button"
+            class="btn-reject"
+            [disabled]="processing()"
+            (click)="tuChoiYeuCau()"
+          >
+            Từ chối
+          </button>
+
+          <button
+            type="button"
+            class="btn-primary"
+            [disabled]="processing()"
+            (click)="duyetYeuCau()"
+          >
+            {{ processing() ? 'Đang xử lý...' : 'Duyệt yêu cầu' }}
+          </button>
+        </div>
+      </section>
+    </div>
+  }
+</div>
