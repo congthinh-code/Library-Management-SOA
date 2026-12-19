@@ -35,6 +35,13 @@ import { AuthService } from '../core/athu';
         >
           Lịch sử trả sách
         </a>
+        <a
+          routerLink="/circulation/renewals"
+          routerLinkActive="active"
+          *ngIf="auth.coVaiTro('ADMIN','STAFF')"
+        >
+          Quản lý gia hạn sách
+        </a>
         <a routerLink="/ho-so" routerLinkActive="active" *ngIf="auth.coVaiTro('READER')">Hồ sơ của tôi</a>
       </nav>
       <button class="logout" (click)="thoat()">Đăng xuất</button>

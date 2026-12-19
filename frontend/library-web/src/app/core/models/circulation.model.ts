@@ -164,3 +164,73 @@ export interface ReturnQuery {
   readerId?: number;
   condition?: ReturnCondition;
 }
+
+
+// ===============================
+// RENEWAL REQUESTS
+// ===============================
+
+export type RenewalRequestStatus =
+  | 'PENDING'
+  | 'APPROVED'
+  | 'REJECTED';
+
+export interface RenewalRequest {
+  id: string;
+  loanDetailId: string;
+  readerId: number;
+  previousDueDate: string;
+  requestedDueDate: string | null;
+  approvedDueDate: string | null;
+  reason: string | null;
+  status: RenewalRequestStatus;
+  processedBy: number | null;
+  processedAt: string | null;
+  rejectReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+  loanDetail?: {
+    id: string;
+    bookId?: string;
+    bookCopyId?: string;
+    dueDate?: string;
+    renewalCount?: number;
+    status?: LoanDetailStatus;
+    loan?: {
+      id: string;
+      loanCode?: string;
+      readerId?: number;
+    };
+  };
+}
+
+export interface RenewalListResponse {
+  data: RenewalRequest[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface RenewalDetailResponse {
+  data: RenewalRequest;
+}
+
+export interface RenewalQuery {
+  page?: number;
+  limit?: number;
+  status?: RenewalRequestStatus;
+  readerId?: number;
+  loanDetailId?: string;
+}
+
+export interface ApproveRenewalRequest {
+  approvedDueDate?: string;
+}
+
+export interface RejectRenewalRequest {
+  rejectReason: string;
+}
+

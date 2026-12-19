@@ -13,6 +13,11 @@ import {
   ReturnListResponse,
   ReturnDetailResponse,
   ReturnQuery,
+  RenewalListResponse,
+  RenewalDetailResponse,
+  RenewalQuery,
+  ApproveRenewalRequest,
+  RejectRenewalRequest,
 } from '../models/circulation.model';
 
 export interface LoanQuery {
@@ -89,4 +94,67 @@ export class CirculationService {
       `${this.apiUrl}/returns/${id}`,
     );
   }
+
+
+  // ===============================
+  // RENEWAL REQUESTS
+  // ===============================
+
+  findAllRenewals(
+    query: RenewalQuery = {},
+  ): Observable<RenewalListResponse> {
+    let params = new HttpParams();
+
+    Object.entries(query).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        params = params.set(key, String(value));
+      }
+    });
+
+    return this.http.get<RenewalListResponse>(
+      `${this.apiUrl}/renewals`,
+      { params },
+    );
+  }
+
+  findOneRenewal(id: string): Observable<RenewalDetailResponse> {
+    return this.http.get<RenewalDetailResponse>(
+      `${this.apiUrl}/renewals/${id}`,
+    );
+  }
+
+  createRenewal(
+    request: {
+      loanDetailId: string;
+      readerId: number;
+      requestedDueDate: string;
+      reason?: string;
+    },
+  ): Observable<RenewalDetailResponse> {
+    return this.http.post<RenewalDetailResponse>(
+      `${this.apiUrl}/renewals`,
+      request,
+    );
+  }
+
+  approveRenewal(
+    id: string,
+    request: ApproveRenewalRequest = {},
+  ): Observable<RenewalDetailResponse> {
+    return this.http.patch<RenewalDetailResponse>(
+      `${this.apiUrl}/renewals/${id}/approve`,
+      request,
+    );
+  }
+
+  rejectRenewal(
+    id: string,
+    request: RejectRenewalRequest,
+  ): Observable<RenewalDetailResponse> {
+    return this.http.patch<RenewalDetailResponse>(
+      `${this.apiUrl}/renewals/${id}/reject`,
+      request,
+    );
+  }
+
 }
