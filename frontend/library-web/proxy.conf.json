@@ -6,6 +6,13 @@
     "pathRewrite": {
       "^/catalog-api": ""
     }
+  },
+  "/reporting-api": {
+    "target": "http://localhost:3005",
+    "secure": false,
+    "changeOrigin": true,
+    "pathRewrite": {
+      "^/reporting-api": ""
+    }
   }
 }
-

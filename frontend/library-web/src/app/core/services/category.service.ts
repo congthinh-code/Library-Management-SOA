@@ -5,8 +5,10 @@ import { CATALOG_API_URL } from '../cauhinh';
 import {
   CategoryItem,
   CreateCategoryRequest,
+  MessageResponse,
   PagedResponse,
   SingleResponse,
+  UpdateCategoryRequest,
 } from '../models/catalog.model';
 
 @Injectable({ providedIn: 'root' })
@@ -38,5 +40,18 @@ export class CategoryService {
   create(payload: CreateCategoryRequest): Observable<SingleResponse<CategoryItem>> {
     return this.http.post<SingleResponse<CategoryItem>>(this.baseUrl, payload);
   }
-}
 
+  update(
+    id: string,
+    payload: UpdateCategoryRequest,
+  ): Observable<SingleResponse<CategoryItem>> {
+    return this.http.patch<SingleResponse<CategoryItem>>(
+      `${this.baseUrl}/${id}`,
+      payload,
+    );
+  }
+
+  remove(id: string): Observable<MessageResponse> {
+    return this.http.delete<MessageResponse>(`${this.baseUrl}/${id}`);
+  }
+}

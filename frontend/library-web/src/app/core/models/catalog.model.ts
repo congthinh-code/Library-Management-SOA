@@ -32,6 +32,8 @@ export interface CreateCategoryRequest {
   description?: string;
 }
 
+export type UpdateCategoryRequest = Partial<CreateCategoryRequest>;
+
 export interface AuthorItem {
   id: string;
   name: string;
@@ -44,6 +46,8 @@ export interface CreateAuthorRequest {
   name: string;
   biography?: string;
 }
+
+export type UpdateAuthorRequest = Partial<CreateAuthorRequest>;
 
 export type BookCopyStatus =
   | 'AVAILABLE'

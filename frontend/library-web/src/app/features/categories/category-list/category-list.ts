@@ -7,12 +7,13 @@ import {
   CreateCategoryRequest,
   extractCatalogError,
 } from '../../../core/models/catalog.model';
+import { ConfirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog';
 import { ToastBanner } from '../../../shared/components/toast-banner/toast-banner';
 
 @Component({
   selector: 'app-category-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, ToastBanner],
+  imports: [CommonModule, FormsModule, ConfirmDialog, ToastBanner],
   templateUrl: './category-list.html',
   styleUrls: ['../../books/catalog-ui.css', './category-list.css'],
 })
@@ -24,6 +25,7 @@ export class CategoryList implements OnInit {
   modalError = signal('');
   toastMsg = signal('');
   toastType = signal<'success' | 'error'>('success');
+  categoryToDelete = signal<CategoryItem | null>(null);
 
   page = signal(1);
   limit = 10;
@@ -33,6 +35,7 @@ export class CategoryList implements OnInit {
   search = '';
   sortOption = 'name:asc';
   hienModal = false;
+  editingId = '';
 
   form = { name: '', description: '' };
 
@@ -42,8 +45,16 @@ export class CategoryList implements OnInit {
     this.tai();
   }
 
-  moModal(): void {
+  moModalTao(): void {
+    this.editingId = '';
     this.form = { name: '', description: '' };
+    this.modalError.set('');
+    this.hienModal = true;
+  }
+
+  moModalSua(cat: CategoryItem): void {
+    this.editingId = cat.id;
+    this.form = { name: cat.name, description: cat.description ?? '' };
     this.modalError.set('');
     this.hienModal = true;
   }
@@ -90,7 +101,7 @@ export class CategoryList implements OnInit {
     this.tai();
   }
 
-  tao(): void {
+  luu(): void {
     this.modalError.set('');
     const name = this.form.name.trim();
     if (!name) {
@@ -99,25 +110,59 @@ export class CategoryList implements OnInit {
     }
 
     const payload: CreateCategoryRequest = { name };
-    if (this.form.description.trim()) {
-      payload.description = this.form.description.trim();
+    const desc = this.form.description.trim();
+    if (desc || this.editingId) {
+      payload.description = desc;
     }
 
     this.saving.set(true);
-    this.categoryService.create(payload).subscribe({
+    const req$ = this.editingId
+      ? this.categoryService.update(this.editingId, payload)
+      : this.categoryService.create(payload);
+
+    req$.subscribe({
       next: () => {
         this.saving.set(false);
         this.hienModal = false;
         this.toastType.set('success');
-        this.toastMsg.set('Đã thêm danh mục mới thành công.');
-        this.page.set(1);
+        this.toastMsg.set(
+          this.editingId
+            ? 'Đã cập nhật danh mục thành công.'
+            : 'Đã thêm danh mục mới thành công.',
+        );
+        if (!this.editingId) this.page.set(1);
         this.tai();
       },
       error: (err) => {
-        this.modalError.set(extractCatalogError(err, 'Không thể tạo danh mục.'));
+        this.modalError.set(
+          extractCatalogError(
+            err,
+            this.editingId ? 'Không thể cập nhật danh mục.' : 'Không thể tạo danh mục.',
+          ),
+        );
         this.saving.set(false);
       },
     });
   }
-}
 
+  xacNhanXoa(): void {
+    const target = this.categoryToDelete();
+    if (!target) return;
+    this.categoryToDelete.set(null);
+
+    this.categoryService.remove(target.id).subscribe({
+      next: () => {
+        this.toastType.set('success');
+        this.toastMsg.set('Đã xóa danh mục thành công.');
+        if (this.categories().length === 1 && this.page() > 1) {
+          this.page.set(this.page() - 1);
+        }
+        this.tai();
+      },
+      error: (err) => {
+        this.toastType.set('error');
+        this.toastMsg.set(extractCatalogError(err, 'Không thể xóa danh mục.'));
+      },
+    });
+  }
+}

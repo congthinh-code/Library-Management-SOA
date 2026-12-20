@@ -16,6 +16,7 @@ import { RenewalList } from './features/circulation/renewal-list/renewal-list';
 import { ReservationList } from './features/circulation/reservation-list/reservation-list';
 import { ViolationList } from './features/circulation/violation-list/violation-list';
 import { FineList } from './features/circulation/fine-list/fine-list';
+import { ReportDashboard } from './features/reports/report-dashboard/report-dashboard';
 
 import { TongQuan } from './pages/tongquan';
 import { TaiKhoanPage } from './pages/taikhoan';
@@ -62,6 +63,11 @@ export const routes: Routes = [
     path: 'book-copies',
     component: Khung,
     children: [{ path: '', component: BookCopyList }]
+  },
+  {
+    path: 'reports',
+    component: Khung,
+    children: [{ path: '', component: ReportDashboard }]
   },
   {
     path: '',

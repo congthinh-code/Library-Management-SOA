@@ -1,0 +1,165 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <div class="crumb">QUẢN TRỊ <span>/</span> BÁO CÁO & THỐNG KÊ</div>
+      <h1>Tổng quan & Thống kê thư viện</h1>
+      <p class="sub">Theo dõi số liệu đầu sách, bản sao, độc giả và tình hình mượn trả sách.</p>
+    </div>
+    <button type="button" class="btn-primary" [disabled]="loading()" (click)="taiBaoCao()">
+      {{ loading() ? 'Đang tải...' : 'Làm mới số liệu' }}
+    </button>
+  </header>
+
+  @if (error()) {
+    <p class="alert err">{{ error() }}</p>
+  }
+
+  <section class="stats-grid">
+    <article class="stat-card">
+      <div class="stat-label">TỔNG SỐ ĐẦU SÁCH</div>
+      <div class="stat-value">{{ totalBooks() ?? '—' }}</div>
+      <div class="stat-sub">Đầu sách đang quản lý trong thư viện</div>
+    </article>
+
+    <article class="stat-card accent">
+      <div class="stat-label">TỔNG SỐ BẢN SAO</div>
+      <div class="stat-value">{{ totalCopies() ?? '—' }}</div>
+      <div class="stat-sub">
+        @if (availableCopies() !== null) {
+          {{ availableCopies() }} bản sao đang sẵn sàng cho mượn
+        } @else {
+          Chưa có dữ liệu bản sao
+        }
+      </div>
+    </article>
+
+    <article class="stat-card blue">
+      <div class="stat-label">TỔNG SỐ ĐỘC GIẢ</div>
+      <div class="stat-value">{{ totalReaders() ?? '—' }}</div>
+      <div class="stat-sub">
+        {{ totalReaders() !== null ? 'Hồ sơ độc giả trong hệ thống' : 'Chưa kết nối được dịch vụ độc giả' }}
+      </div>
+    </article>
+
+    <article class="stat-card warn-card">
+      <div class="stat-label">LƯỢT MƯỢN / TRẢ</div>
+      <div class="stat-value">
+        @if (totalLoans() !== null || totalReturns() !== null) {
+          {{ totalLoans() ?? 0 }} / {{ totalReturns() ?? 0 }}
+        } @else {
+          —
+        }
+      </div>
+      <div class="stat-sub">
+        @if (totalLoans() !== null || totalReturns() !== null) {
+          {{ totalLoans() ?? 0 }} phiếu mượn · {{ totalReturns() ?? 0 }} lượt trả
+        } @else {
+          Chưa kết nối được dịch vụ mượn trả
+        }
+      </div>
+    </article>
+  </section>
+
+  <div class="report-cols">
+    <section class="panel">
+      <div class="panel-top">
+        <h2>Biểu đồ trạng thái bản sao sách</h2>
+        <span class="count">{{ totalCopies() ?? 0 }} bản sao</span>
+      </div>
+
+      @if (loading()) {
+        <p class="state">Đang tải số liệu thống kê...</p>
+      } @else if (statusBars().length === 0) {
+        <p class="state">Chưa có dữ liệu thống kê bản sao.</p>
+      } @else {
+        <div class="chart-list">
+          @for (item of statusBars(); track item.key) {
+            <div class="chart-row">
+              <div class="chart-meta">
+                <span class="chart-name">{{ item.label }}</span>
+                <span class="chart-num">{{ item.count }} ({{ item.percent }}%)</span>
+              </div>
+              <div class="bar-track">
+                <div class="bar-fill" [class]="item.colorClass" [style.width.%]="item.percent"></div>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </section>
+
+    <section class="panel">
+      <div class="panel-top">
+        <h2>Chi tiết kiểm kê kho sách</h2>
+        <span class="count">{{ statusBars().length }} trạng thái</span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>TRẠNG THÁI BẢN SAO</th>
+              <th>SỐ LƯỢNG</th>
+              <th>TỶ LỆ</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (loading()) {
+              <tr><td colspan="3" class="state">Đang tải dữ liệu...</td></tr>
+            } @else if (statusBars().length === 0) {
+              <tr><td colspan="3" class="state">Chưa có dữ liệu kho sách.</td></tr>
+            } @else {
+              @for (item of statusBars(); track item.key) {
+                <tr>
+                  <td><span class="dot-label"><i [class]="item.colorClass"></i>{{ item.label }}</span></td>
+                  <td><strong>{{ item.count }}</strong></td>
+                  <td class="muted">{{ item.percent }}%</td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="panel-top">
+      <h2>Thống kê sách quá hạn</h2>
+      <span class="count">{{ overdueReport().available ? 'Đã kết nối' : 'Đang cập nhật' }}</span>
+    </div>
+
+    @if (overdueItems().length > 0) {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>MÃ PHIẾU</th>
+              <th>ĐỘC GIẢ</th>
+              <th>HẠN TRẢ</th>
+              <th>TRẠNG THÁI</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of overdueItems(); track $index) {
+              <tr>
+                <td class="muted">#{{ row['loanId'] ?? row['id'] ?? '—' }}</td>
+                <td><strong>{{ row['readerName'] ?? row['readerId'] ?? '—' }}</strong></td>
+                <td>{{ row['dueAt'] ?? '—' }}</td>
+                <td><span class="tag">Quá hạn</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="state">
+        @if (overdueReport().available) {
+          Hiện không có sách quá hạn.
+        } @else {
+          Số liệu chi tiết sách quá hạn sẽ hiển thị khi dịch vụ mượn trả hoàn tất tích hợp báo cáo quá hạn.
+        }
+      </p>
+    }
+  </section>
+</div>

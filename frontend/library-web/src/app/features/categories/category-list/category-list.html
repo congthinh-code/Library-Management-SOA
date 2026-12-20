@@ -1,14 +1,23 @@
 <app-toast-banner [message]="toastMsg()" [type]="toastType()" (closed)="toastMsg.set('')" />
 
+<app-confirm-dialog
+  [open]="!!categoryToDelete()"
+  title="Xác nhận xóa danh mục"
+  [message]="'Bạn có chắc chắn muốn xóa danh mục &quot;' + (categoryToDelete()?.name ?? '') + '&quot;?'"
+  confirmLabel="Xóa danh mục"
+  (confirmed)="xacNhanXoa()"
+  (cancelled)="categoryToDelete.set(null)"
+/>
+
 <div class="page">
   <header class="page-head">
     <div>
       <div class="crumb">QUẢN TRỊ <span>/</span> DANH MỤC SÁCH</div>
       <h1>Quản lý danh mục sách</h1>
-      <p class="sub">Tra cứu, sắp xếp và thêm mới thể loại sách trong hệ thống.</p>
+      <p class="sub">Tra cứu, sắp xếp, chỉnh sửa và thêm mới thể loại sách trong hệ thống.</p>
     </div>
-    <!-- TODO: Khi hoàn thiện Auth, giới hạn nút Thêm danh mục cho ADMIN và STAFF -->
-    <button type="button" class="btn-primary" (click)="moModal()">＋ Thêm danh mục</button>
+    <!-- TODO: Khi hoàn thiện Auth, giới hạn nút Thêm/Sửa/Xóa danh mục cho ADMIN và STAFF -->
+    <button type="button" class="btn-primary" (click)="moModalTao()">＋ Thêm danh mục</button>
   </header>
 
   <section class="panel">
@@ -46,13 +55,14 @@
             <th>TÊN DANH MỤC</th>
             <th>MÔ TẢ</th>
             <th>NGÀY TẠO</th>
+            <th class="center">THAO TÁC</th>
           </tr>
         </thead>
         <tbody>
           @if (loading()) {
-            <tr><td colspan="4" class="state">Đang tải danh sách danh mục...</td></tr>
+            <tr><td colspan="5" class="state">Đang tải danh sách danh mục...</td></tr>
           } @else if (categories().length === 0) {
-            <tr><td colspan="4" class="state">Không tìm thấy danh mục nào.</td></tr>
+            <tr><td colspan="5" class="state">Không tìm thấy danh mục nào.</td></tr>
           } @else {
             @for (cat of categories(); track cat.id) {
               <tr>
@@ -60,6 +70,12 @@
                 <td><strong>{{ cat.name }}</strong></td>
                 <td>{{ cat.description || '—' }}</td>
                 <td class="muted">{{ cat.createdAt ? (cat.createdAt | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
+                <td class="center">
+                  <div class="actions">
+                    <button type="button" class="btn-sm btn-edit" (click)="moModalSua(cat)">Sửa</button>
+                    <button type="button" class="btn-sm btn-del" (click)="categoryToDelete.set(cat)">Xóa</button>
+                  </div>
+                </td>
               </tr>
             }
           }
@@ -83,9 +99,9 @@
 
 @if (hienModal) {
   <div class="shade" (click)="hienModal = false">
-    <form class="modal" (click)="$event.stopPropagation()" (ngSubmit)="tao()">
+    <form class="modal" (click)="$event.stopPropagation()" (ngSubmit)="luu()">
       <div class="modal-head">
-        <h2>Thêm danh mục mới</h2>
+        <h2>{{ editingId ? 'Chỉnh sửa danh mục' : 'Thêm danh mục mới' }}</h2>
         <button type="button" class="btn-close" (click)="hienModal = false">×</button>
       </div>
 
@@ -106,10 +122,9 @@
       <div class="modal-foot">
         <button type="button" class="btn-secondary" (click)="hienModal = false">Hủy</button>
         <button type="submit" class="btn-primary" [disabled]="saving()">
-          {{ saving() ? 'Đang lưu...' : 'Lưu danh mục' }}
+          {{ saving() ? 'Đang lưu...' : (editingId ? 'Lưu thay đổi' : 'Lưu danh mục') }}
         </button>
       </div>
     </form>
   </div>
 }
-
