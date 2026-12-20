@@ -93,14 +93,15 @@
             <th>DANH MỤC</th>
             <th>NHÀ XUẤT BẢN</th>
             <th>NĂM XB</th>
+            <th>TÌNH TRẠNG</th>
             <th class="center">THAO TÁC</th>
           </tr>
         </thead>
         <tbody>
           @if (loading()) {
-            <tr><td colspan="7" class="state">Đang tải danh sách sách...</td></tr>
+            <tr><td colspan="8" class="state">Đang tải danh sách sách...</td></tr>
           } @else if (books().length === 0) {
-            <tr><td colspan="7" class="state">Không tìm thấy đầu sách phù hợp.</td></tr>
+            <tr><td colspan="8" class="state">Không tìm thấy đầu sách phù hợp.</td></tr>
           } @else {
             @for (book of books(); track book.id) {
               <tr>
@@ -117,6 +118,19 @@
                 </td>
                 <td>{{ book.publisher || '—' }}</td>
                 <td>{{ book.publishedYear ?? '—' }}</td>
+                <td>
+                  @if (copySummary()[book.id]; as summary) {
+                    @if (summary.total === 0) {
+                      <span class="avail-pill none">Chưa có bản sao</span>
+                    } @else if (summary.available > 0) {
+                      <span class="avail-pill ok">Còn {{ summary.available }}/{{ summary.total }} bản</span>
+                    } @else {
+                      <span class="avail-pill busy">Đang được mượn (0/{{ summary.total }})</span>
+                    }
+                  } @else {
+                    <span class="muted">Đang kiểm tra...</span>
+                  }
+                </td>
                 <td class="center">
                   <div class="actions">
                     <a [routerLink]="['/books', book.id]" class="btn-sm btn-info">Chi tiết</a>
@@ -144,4 +158,3 @@
     </div>
   </section>
 </div>
-

@@ -59,3 +59,28 @@
   color: #6b7280;
   font-size: 13px;
 }
+
+.avail-pill {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.avail-pill.ok {
+  background: #e8f6ef;
+  color: #168052;
+}
+
+.avail-pill.busy {
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.avail-pill.none {
+  background: #f3f4f6;
+  color: #6b7280;
+}
+

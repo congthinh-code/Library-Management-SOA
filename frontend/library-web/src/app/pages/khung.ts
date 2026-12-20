@@ -63,6 +63,7 @@ import { AuthService } from '../core/athu';
         >
           Quản lý khoản phạt
         </a>
+        <a routerLink="/reports" routerLinkActive="active">Báo cáo thống kê</a>
         <a routerLink="/ho-so" routerLinkActive="active" *ngIf="auth.coVaiTro('READER')">Hồ sơ của tôi</a>
       </nav>
       <button class="logout" (click)="thoat()">Đăng xuất</button>
@@ -88,7 +89,7 @@ import { AuthService } from '../core/athu';
 })
 export class Khung {
   constructor(public auth: AuthService, private router: Router) {}
-  get laTrangCatalog(){ return /^\/(books|categories|authors|book-copies)(\/|$|\?)/.test(this.router.url); }
+  get laTrangCatalog(){ return /^\/(books|categories|authors|book-copies|reports)(\/|$|\?)/.test(this.router.url); }
   get tenNguoiDung(){ return this.auth.layNguoiDung()?.username ?? 'Người dùng'; }
   get tenVaiTro(){ return (this.auth.layNguoiDung()?.roles ?? []).join(' · '); }
   thoat(){

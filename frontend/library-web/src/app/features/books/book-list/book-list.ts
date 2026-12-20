@@ -8,11 +8,13 @@ import {
   catchError,
   debounceTime,
   distinctUntilChanged,
+  forkJoin,
   map,
   of,
   switchMap,
 } from 'rxjs';
 import { BookService } from '../../../core/services/book.service';
+import { BookCopyService } from '../../../core/services/book-copy.service';
 import { CategoryService } from '../../../core/services/category.service';
 import {
   BookItem,
@@ -21,6 +23,12 @@ import {
 } from '../../../core/models/catalog.model';
 import { ConfirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog';
 import { ToastBanner } from '../../../shared/components/toast-banner/toast-banner';
+
+export interface CopyAvailabilitySummary {
+  total: number;
+  available: number;
+  onLoan: number;
+}
 
 @Component({
   selector: 'app-book-list',
@@ -38,6 +46,7 @@ import { ToastBanner } from '../../../shared/components/toast-banner/toast-banne
 export class BookList implements OnInit, OnDestroy {
   books = signal<BookItem[]>([]);
   categories = signal<CategoryItem[]>([]);
+  copySummary = signal<Record<string, CopyAvailabilitySummary>>({});
   suggestions = signal<BookItem[]>([]);
   showSuggestions = signal(false);
   suggestLoading = signal(false);
@@ -61,6 +70,7 @@ export class BookList implements OnInit, OnDestroy {
 
   constructor(
     private readonly bookService: BookService,
+    private readonly bookCopyService: BookCopyService,
     private readonly categoryService: CategoryService,
   ) {}
 
@@ -149,16 +159,48 @@ export class BookList implements OnInit, OnDestroy {
       .findAll(this.page(), this.limit, this.search, this.selectedCategoryId)
       .subscribe({
         next: (res) => {
-          this.books.set(res.data ?? []);
+          const items = res.data ?? [];
+          this.books.set(items);
           this.total.set(res.meta?.total ?? 0);
           this.totalPages.set(Math.max(1, res.meta?.totalPages ?? 1));
           this.loading.set(false);
+          this.taiTinhTrangBanSao(items);
         },
         error: (err) => {
           this.error.set(extractCatalogError(err, 'Không tải được danh sách đầu sách.'));
           this.loading.set(false);
         },
       });
+  }
+
+  private taiTinhTrangBanSao(items: BookItem[]): void {
+    if (items.length === 0) {
+      this.copySummary.set({});
+      return;
+    }
+
+    forkJoin(
+      items.map((book) =>
+        this.bookCopyService.findByBook(book.id).pipe(
+          map((res) => {
+            const list = res.data ?? [];
+            return [
+              book.id,
+              {
+                total: list.length,
+                available: list.filter((c) => c.status === 'AVAILABLE').length,
+                onLoan: list.filter((c) => c.status === 'ON_LOAN').length,
+              },
+            ] as const;
+          }),
+          catchError(() =>
+            of([book.id, { total: 0, available: 0, onLoan: 0 }] as const),
+          ),
+        ),
+      ),
+    ).subscribe((entries) => {
+      this.copySummary.set(Object.fromEntries(entries));
+    });
   }
 
   timKiem(): void {
