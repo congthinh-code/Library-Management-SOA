@@ -136,6 +136,8 @@ export class LoansService {
 
     // 4. Thực thi lưu Database trong Transaction SQL + Cập nhật Catalog Service có Bù trừ (Saga)
     const confirmedCatalogCopyIds: string[] = [];
+    let sqlCommitted = false;
+
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
@@ -219,6 +221,7 @@ export class LoansService {
 
       // Commit Transaction SQL Server
       await queryRunner.commitTransaction();
+      sqlCommitted = true;
 
       const response: CreateLoanEnvelopeResponseDto = {
         data: this.mapToResponseDto(savedLoan, savedDetails),
@@ -240,7 +243,7 @@ export class LoansService {
       }
 
       // 2. Bù trừ (Compensating Action): Trả lại trạng thái AVAILABLE cho các bản sao đã cập nhật trên Catalog Service
-      if (confirmedCatalogCopyIds.length > 0) {
+      if (!sqlCommitted && confirmedCatalogCopyIds.length > 0) {
         this.logger.warn(
           `Giao dịch tạo phiếu mượn thất bại. Tiến hành bù trừ trạng thái AVAILABLE trên Catalog Service cho: [${confirmedCatalogCopyIds.join(', ')}]`,
         );

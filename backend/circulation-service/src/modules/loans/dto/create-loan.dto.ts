@@ -1,3 +1,4 @@
+
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
@@ -19,16 +20,15 @@ import { CIRCULATION_RULES } from '../../../common/constants/circulation.constan
 
 export class CreateLoanItemDto {
   @ApiProperty({
-    description: 'ID bản sao sách vật lý từ Catalog Service (BIGINT)',
+    description: 'ID bản sao sách từ Catalog Service',
     example: '1001',
   })
-  @IsNotEmpty({ message: 'bookCopyId không được để trống' })
-  @IsNumberString({}, { message: 'bookCopyId phải là chuỗi số hợp lệ' })
+  @IsNotEmpty()
+  @IsNumberString()
   bookCopyId: string;
 
   @ApiPropertyOptional({
-    description: 'Ghi chú tình trạng riêng cho cuốn sách khi mượn',
-    example: 'Bìa hơi sờn góc dưới',
+    description: 'Ghi chú riêng cho bản sao sách',
     maxLength: 500,
   })
   @IsOptional()
@@ -38,44 +38,31 @@ export class CreateLoanItemDto {
 }
 
 export class CreateLoanDto {
-  @ApiProperty({
-    description: 'ID độc giả từ Reader Service (INT)',
-    example: 1,
-  })
-  @IsNotEmpty({ message: 'readerId không được để trống' })
-  @IsInt({ message: 'readerId phải là số nguyên' })
-  @IsPositive({ message: 'readerId phải lớn hơn 0' })
+  @ApiProperty({ example: 1 })
+  @IsInt()
+  @IsPositive()
   readerId: number;
 
-  @ApiPropertyOptional({
-    description: 'ID phiếu đặt trước (nếu mượn từ yêu cầu đặt trước)',
-    example: '12',
-  })
+  @ApiPropertyOptional({ example: '1' })
   @IsOptional()
-  @IsNumberString({}, { message: 'reservationId phải là chuỗi số hợp lệ' })
+  @IsString()
   reservationId?: string;
 
-  @ApiPropertyOptional({
-    description: 'ID thủ thư lập phiếu từ Auth Service (INT)',
-    example: 2,
-  })
+  @ApiPropertyOptional({ example: 2 })
   @IsOptional()
   @IsInt()
   @IsPositive()
   staffId?: number;
 
   @ApiPropertyOptional({
-    description:
-      'Ngày hẹn trả (ISO 8601). Nếu bỏ trống hệ thống tự tính mặc định +14 ngày.',
-    example: '2026-12-09T17:00:00.000Z',
+    example: '2026-12-30T17:00:00.000Z',
   })
   @IsOptional()
-  @IsDateString({}, { message: 'dueDate phải đúng định dạng ngày ISO 8601' })
+  @IsDateString()
   dueDate?: string;
 
   @ApiPropertyOptional({
     description: 'Ghi chú chung cho phiếu mượn',
-    example: 'Độc giả mượn phục vụ đồ án tốt nghiệp',
     maxLength: 500,
   })
   @IsOptional()
@@ -84,17 +71,12 @@ export class CreateLoanDto {
   notes?: string;
 
   @ApiProperty({
-    description: `Danh sách bản sao sách mượn (tối thiểu 1, tối đa ${CIRCULATION_RULES.MAX_ACTIVE_BOOKS_PER_READER} cuốn)`,
     type: [CreateLoanItemDto],
   })
-  @IsArray({ message: 'items phải là một mảng danh sách sách mượn' })
-  @ArrayMinSize(1, { message: 'Phiếu mượn phải có ít nhất 1 cuốn sách' })
-  @ArrayMaxSize(CIRCULATION_RULES.MAX_ACTIVE_BOOKS_PER_READER, {
-    message: `Mỗi lần chỉ được mượn tối đa ${CIRCULATION_RULES.MAX_ACTIVE_BOOKS_PER_READER} cuốn sách`,
-  })
-  @ArrayUnique((item: CreateLoanItemDto) => item.bookCopyId, {
-    message: 'Danh sách sách mượn có chứa bookCopyId bị trùng lặp',
-  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(CIRCULATION_RULES.MAX_ACTIVE_BOOKS_PER_READER)
+  @ArrayUnique((item: CreateLoanItemDto) => item.bookCopyId)
   @ValidateNested({ each: true })
   @Type(() => CreateLoanItemDto)
   items: CreateLoanItemDto[];

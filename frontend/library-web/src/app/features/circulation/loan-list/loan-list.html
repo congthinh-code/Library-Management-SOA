@@ -1,0 +1,174 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <div class="crumb">NGHIỆP VỤ <span>/</span> MƯỢN TRẢ SÁCH</div>
+      <h1>Quản lý phiếu mượn</h1>
+      <p class="sub">
+        Tra cứu phiếu mượn, theo dõi trạng thái và kiểm soát sách quá hạn.
+      </p>
+    </div>
+  </header>
+
+  <section class="panel">
+    <div class="panel-top">
+      <h2>Danh sách phiếu mượn</h2>
+      <span class="count">{{ total() }} phiếu mượn</span>
+    </div>
+
+    <div class="tools loan-tools">
+      <input
+        type="number"
+        min="1"
+        [(ngModel)]="readerId"
+        placeholder="Nhập mã độc giả..."
+        (keyup.enter)="timKiem()"
+      />
+
+      <select [(ngModel)]="selectedStatus">
+        <option value="">Tất cả trạng thái</option>
+        <option value="BORROWED">Đang mượn</option>
+        <option value="PARTIALLY_RETURNED">Trả một phần</option>
+        <option value="RETURNED">Đã trả</option>
+        <option value="OVERDUE">Quá hạn</option>
+      </select>
+
+      <label class="overdue-filter">
+        <input
+          type="checkbox"
+          [(ngModel)]="overdueOnly"
+        />
+        Chỉ phiếu quá hạn
+      </label>
+
+      <button
+        type="button"
+        class="btn-primary"
+        (click)="timKiem()"
+      >
+        Tìm kiếm
+      </button>
+
+      <button
+        type="button"
+        class="btn-secondary"
+        (click)="lamMoi()"
+      >
+        Làm mới
+      </button>
+    </div>
+
+    @if (error()) {
+      <p class="alert err">{{ error() }}</p>
+    }
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>MÃ PHIẾU</th>
+            <th>MÃ ĐỘC GIẢ</th>
+            <th>NGÀY MƯỢN</th>
+            <th>HẠN TRẢ</th>
+            <th class="center">SỐ BẢN SAO</th>
+            <th>TRẠNG THÁI</th>
+            <th>TÌNH TRẠNG</th>
+            <th>THAO TÁC</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          @if (loading()) {
+            <tr>
+              <td colspan="7" class="state">
+                Đang tải danh sách phiếu mượn...
+              </td>
+            </tr>
+          } @else if (loans().length === 0) {
+            <tr>
+              <td colspan="7" class="state">
+                Không tìm thấy phiếu mượn phù hợp.
+              </td>
+            </tr>
+          } @else {
+            @for (loan of loans(); track loan.id) {
+              <tr>
+                <td>
+                  <strong class="loan-code">
+                    {{ loan.loanCode }}
+                  </strong>
+                  <div class="desc">ID: {{ loan.id }}</div>
+                </td>
+
+                <td>#{{ loan.readerId }}</td>
+
+                <td>{{ loan.borrowDate | date:'dd/MM/yyyy HH:mm' }}</td>
+
+                <td>{{ loan.dueDate | date:'dd/MM/yyyy HH:mm' }}</td>
+
+                <td class="center">
+                  {{ soLuongSach(loan) }}
+                </td>
+
+                <td>
+                  <span
+                    class="loan-status"
+                    [class.borrowed]="loan.status === 'BORROWED'"
+                    [class.partial]="loan.status === 'PARTIALLY_RETURNED'"
+                    [class.returned]="loan.status === 'RETURNED'"
+                    [class.overdue]="loan.status === 'OVERDUE'"
+                  >
+                    {{ tenTrangThai(loan.status) }}
+                  </span>
+                </td>
+
+                <td>
+                  @if (ngayQuaHan(loan)) {
+                    <span class="overdue-text">Quá hạn</span>
+                  } @else {
+                    <span class="normal-text">Bình thường</span>
+                  }
+                </td>
+                <td>
+                    <a
+                        class="btn-secondary"
+                        [routerLink]="['/circulation/loans', loan.id]"
+                    >
+                        Chi tiết
+                    </a>
+                    </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="pager">
+      <span>
+        Trang <strong>{{ page() }}</strong>
+        / {{ totalPages() }}
+        (Tổng {{ total() }} phiếu mượn)
+      </span>
+
+      <div class="pager-btns">
+        <button
+          type="button"
+          class="btn-secondary"
+          [disabled]="page() <= 1 || loading()"
+          (click)="doiTrang(page() - 1)"
+        >
+          Trang trước
+        </button>
+
+        <button
+          type="button"
+          class="btn-secondary"
+          [disabled]="page() >= totalPages() || loading()"
+          (click)="doiTrang(page() + 1)"
+        >
+          Trang sau
+        </button>
+      </div>
+    </div>
+  </section>
+</div>

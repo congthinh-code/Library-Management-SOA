@@ -49,3 +49,62 @@ tbody tr:hover { background: #f8fbfd; }
 .req { color: #dc2626; }
 .modal-foot { display: flex; justify-content: flex-end; gap: 10px; padding-top: 8px; border-top: 1px solid #e5e7eb; }
 @media (max-width: 768px) { .page { padding: 18px; } }
+
+
+/* Header dùng chung cho các trang nghiệp vụ mượn trả */
+.circulation-page-heading {
+  margin-bottom: 26px;
+}
+
+.circulation-breadcrumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 11px;
+  margin-bottom: 10px;
+  color: #0f9d9a;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.circulation-breadcrumb .breadcrumb-separator {
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.circulation-page-heading h1 {
+  margin: 0 0 7px;
+  color: #17365d;
+  font-size: 34px;
+  line-height: 1.25;
+  font-weight: 750;
+}
+
+.circulation-page-heading p {
+  margin: 0;
+  color: #64748b;
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+@media (max-width: 768px) {
+  .circulation-page-heading {
+    margin-bottom: 20px;
+  }
+
+  .circulation-page-heading h1 {
+    font-size: 27px;
+  }
+
+  .circulation-page-heading p {
+    font-size: 15px;
+  }
+
+  .circulation-breadcrumb {
+    font-size: 12px;
+    gap: 8px;
+  }
+}
+

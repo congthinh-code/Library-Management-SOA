@@ -1,4 +1,3 @@
-
 import { Routes } from '@angular/router';
 
 import { LoginComponent } from './features/auth/login/login.component';
@@ -8,6 +7,12 @@ import { BookDetailView } from './features/books/book-detail/book-detail';
 import { CategoryList } from './features/categories/category-list/category-list';
 import { AuthorList } from './features/authors/author-list/author-list';
 import { BookCopyList } from './features/books/book-copy-list/book-copy-list';
+import { LoanList } from './features/circulation/loan-list/loan-list';
+import { LoanDetail } from './features/circulation/loan-detail/loan-detail';
+import { ReturnCreate } from './features/circulation/return-create/return-create';
+import { ReturnList } from './features/circulation/return-list/return-list';
+import { ReturnDetail } from './features/circulation/return-detail/return-detail';
+import { RenewalList } from './features/circulation/renewal-list/renewal-list';
 
 import { TongQuan } from './pages/tongquan';
 import { TaiKhoanPage } from './pages/taikhoan';
@@ -91,6 +96,42 @@ export const routes: Routes = [
       {
         path: 'doc-gia',
         component: DocGia,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'STAFF'] }
+      },
+      {
+        path: 'circulation/loans',
+        component: LoanList,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'STAFF'] }
+      },
+      {
+        path: 'circulation/loans/:id',
+        component: LoanDetail,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'STAFF'] }
+      },
+      {
+        path: 'circulation/returns/new',
+        component: ReturnCreate,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'STAFF'] }
+      },
+      {
+        path: 'circulation/returns',
+        component: ReturnList,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'STAFF'] }
+      },
+      {
+        path: 'circulation/returns/:id',
+        component: ReturnDetail,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'STAFF'] }
+      },
+      {
+        path: 'circulation/renewals',
+        component: RenewalList,
         canActivate: [roleGuard],
         data: { roles: ['ADMIN', 'STAFF'] }
       },
