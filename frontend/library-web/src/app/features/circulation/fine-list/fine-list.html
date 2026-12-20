@@ -1,0 +1,455 @@
+
+<div class="page">
+  <header class="page-head">
+    <div>
+      <div class="crumb">
+        NGHIỆP VỤ <span>/</span> MƯỢN TRẢ SÁCH
+      </div>
+
+      <h1>Quản lý khoản phạt</h1>
+
+      <p class="sub">
+        Theo dõi các khoản phạt, ghi nhận thanh toán và quản lý miễn phạt.
+      </p>
+    </div>
+  </header>
+
+  <section class="panel">
+    <div class="panel-top">
+      <h2>Danh sách khoản phạt</h2>
+      <span class="count">{{ total() }} khoản phạt</span>
+    </div>
+
+    <div class="tools fine-tools">
+      <select [(ngModel)]="selectedStatus">
+        <option value="">Tất cả trạng thái</option>
+        <option value="UNPAID">Chưa thanh toán</option>
+        <option value="PARTIALLY_PAID">Thanh toán một phần</option>
+        <option value="PAID">Đã thanh toán</option>
+        <option value="WAIVED">Đã miễn</option>
+      </select>
+
+      <input
+        type="number"
+        min="1"
+        [(ngModel)]="selectedReaderId"
+        placeholder="Mã độc giả"
+      />
+
+      <button
+        type="button"
+        class="btn-primary"
+        (click)="timKiem()"
+      >
+        Tìm kiếm
+      </button>
+
+      <button
+        type="button"
+        class="btn-secondary"
+        (click)="lamMoi()"
+      >
+        Làm mới
+      </button>
+
+      <button
+        type="button"
+        class="btn-primary"
+        (click)="moTaoMoi()"
+      >
+        + Tạo khoản phạt
+      </button>
+    </div>
+
+    @if (error() && !selectedFine() && !showCreate()) {
+      <p class="alert err">{{ error() }}</p>
+    }
+
+    @if (success()) {
+      <p class="alert success">{{ success() }}</p>
+    }
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>MÃ KHOẢN PHẠT</th>
+            <th>MÃ ĐỘC GIẢ</th>
+            <th>MÃ VI PHẠM</th>
+            <th>TỔNG TIỀN</th>
+            <th>ĐÃ THANH TOÁN</th>
+            <th>CÒN LẠI</th>
+            <th>TRẠNG THÁI</th>
+            <th>THAO TÁC</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          @if (loading()) {
+            <tr>
+              <td colspan="8" class="state">
+                Đang tải danh sách khoản phạt...
+              </td>
+            </tr>
+          } @else if (fines().length === 0) {
+            <tr>
+              <td colspan="8" class="state">
+                Không có khoản phạt nào.
+              </td>
+            </tr>
+          } @else {
+            @for (item of fines(); track item.id) {
+              <tr>
+                <td>
+                  <span class="code">{{ item.fineCode }}</span>
+                </td>
+
+                <td>{{ item.readerId }}</td>
+
+                <td>
+                  {{ item.violation?.violationCode || item.violationId }}
+                </td>
+
+                <td>{{ dinhDangTien(item.amount) }}</td>
+
+                <td>{{ dinhDangTien(item.paidAmount) }}</td>
+
+                <td>
+                  <strong>{{ dinhDangTien(item.remainingAmount) }}</strong>
+                </td>
+
+                <td>
+                  <span class="status" [ngClass]="classTrangThai(item.status)">
+                    {{ tenTrangThai(item.status) }}
+                  </span>
+                </td>
+
+                <td>
+                  <button
+                    type="button"
+                    class="btn-action"
+                    (click)="moChiTiet(item)"
+                  >
+                    Chi tiết
+                  </button>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="pager">
+      <span>
+        Trang {{ page() }} / {{ totalPages() || 1 }}
+        · Tổng {{ total() }} khoản phạt
+      </span>
+
+      <div>
+        <button
+          type="button"
+          class="btn-secondary"
+          [disabled]="page() <= 1 || loading()"
+          (click)="doiTrang(page() - 1)"
+        >
+          Trước
+        </button>
+
+        <button
+          type="button"
+          class="btn-secondary"
+          [disabled]="page() >= totalPages() || loading()"
+          (click)="doiTrang(page() + 1)"
+        >
+          Sau
+        </button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- MODAL TẠO KHOẢN PHẠT -->
+@if (showCreate()) {
+  <div class="modal-backdrop" (click)="dongTaoMoi()">
+    <section
+      class="fine-modal"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-head">
+        <div>
+          <span class="modal-label">NGHIỆP VỤ KHOẢN PHẠT</span>
+          <h2>Tạo khoản phạt</h2>
+        </div>
+
+        <button
+          type="button"
+          class="close-btn"
+          (click)="dongTaoMoi()"
+        >
+          ×
+        </button>
+      </div>
+
+      <div class="modal-body">
+        @if (error()) {
+          <p class="alert err">{{ error() }}</p>
+        }
+
+        <p class="form-note">
+          Khoản phạt được tạo từ một vi phạm đã được ghi nhận.
+          Mỗi vi phạm chỉ được tạo khoản phạt một lần.
+        </p>
+
+        <div class="form-group">
+          <label>Mã vi phạm *</label>
+          <input
+            type="text"
+            [(ngModel)]="createViolationId"
+            placeholder="Nhập ID vi phạm"
+          />
+        </div>
+
+        <div class="form-group">
+          <label>Số tiền phạt (VNĐ) *</label>
+          <input
+            type="number"
+            min="1"
+            step="1000"
+            [(ngModel)]="createAmount"
+            placeholder="Ví dụ: 50000"
+          />
+        </div>
+
+        <div class="form-group">
+          <label>Ghi chú</label>
+          <textarea
+            rows="3"
+            maxlength="500"
+            [(ngModel)]="createNotes"
+            placeholder="Nhập ghi chú nếu có..."
+          ></textarea>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button
+          type="button"
+          class="btn-secondary"
+          [disabled]="processing()"
+          (click)="dongTaoMoi()"
+        >
+          Đóng
+        </button>
+
+        <button
+          type="button"
+          class="btn-primary"
+          [disabled]="processing()"
+          (click)="taoKhoanPhat()"
+        >
+          {{ processing() ? 'Đang xử lý...' : 'Tạo khoản phạt' }}
+        </button>
+      </div>
+    </section>
+  </div>
+}
+
+<!-- MODAL CHI TIẾT VÀ THANH TOÁN -->
+@if (selectedFine(); as item) {
+  <div class="modal-backdrop" (click)="dongChiTiet()">
+    <section
+      class="fine-modal"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-head">
+        <div>
+          <span class="modal-label">CHI TIẾT KHOẢN PHẠT</span>
+          <h2>{{ item.fineCode }}</h2>
+        </div>
+
+        <button
+          type="button"
+          class="close-btn"
+          (click)="dongChiTiet()"
+        >
+          ×
+        </button>
+      </div>
+
+      <div class="modal-body">
+        @if (error()) {
+          <p class="alert err">{{ error() }}</p>
+        }
+
+        @if (detailLoading()) {
+          <p class="state">Đang tải chi tiết...</p>
+        } @else {
+          <div class="info-grid">
+            <div class="info-item">
+              <span>Mã khoản phạt</span>
+              <strong>{{ item.fineCode }}</strong>
+            </div>
+
+            <div class="info-item">
+              <span>Mã vi phạm</span>
+              <strong>
+                {{ item.violation?.violationCode || item.violationId }}
+              </strong>
+            </div>
+
+            <div class="info-item">
+              <span>Mã độc giả</span>
+              <strong>{{ item.readerId }}</strong>
+            </div>
+
+            <div class="info-item">
+              <span>Loại vi phạm</span>
+              <strong>
+                {{ item.violation?.violationType || '—' }}
+              </strong>
+            </div>
+
+            <div class="info-item">
+              <span>Tổng tiền phạt</span>
+              <strong>{{ dinhDangTien(item.amount) }}</strong>
+            </div>
+
+            <div class="info-item">
+              <span>Đã thanh toán</span>
+              <strong>{{ dinhDangTien(item.paidAmount) }}</strong>
+            </div>
+
+            <div class="info-item">
+              <span>Số tiền còn lại</span>
+              <strong class="remaining">
+                {{ dinhDangTien(item.remainingAmount) }}
+              </strong>
+            </div>
+
+            <div class="info-item">
+              <span>Trạng thái</span>
+              <strong>
+                <span class="status" [ngClass]="classTrangThai(item.status)">
+                  {{ tenTrangThai(item.status) }}
+                </span>
+              </strong>
+            </div>
+
+            <div class="info-item">
+              <span>Phương thức thanh toán</span>
+              <strong>{{ tenPhuongThuc(item.paymentMethod) }}</strong>
+            </div>
+
+            <div class="info-item">
+              <span>Ngày thanh toán</span>
+              <strong>{{ dinhDangNgay(item.paidAt) }}</strong>
+            </div>
+
+            <div class="info-item">
+              <span>Ngày tạo</span>
+              <strong>{{ dinhDangNgay(item.createdAt) }}</strong>
+            </div>
+
+            <div class="info-item">
+              <span>Người thu tiền</span>
+              <strong>{{ item.collectedBy ?? '—' }}</strong>
+            </div>
+          </div>
+
+          @if (item.violation?.description || item.notes) {
+            <div class="reason-box">
+              <label>Thông tin / Ghi chú</label>
+
+              @if (item.violation?.description) {
+                <p>{{ item.violation?.description }}</p>
+              }
+
+              @if (item.notes) {
+                <p>{{ item.notes }}</p>
+              }
+            </div>
+          }
+
+          @if (
+            item.status === 'UNPAID' ||
+            item.status === 'PARTIALLY_PAID'
+          ) {
+            <div class="payment-section">
+              <h3>Ghi nhận thanh toán</h3>
+
+              <div class="form-group">
+                <label>Số tiền thanh toán (VNĐ) *</label>
+                <input
+                  type="number"
+                  min="1"
+                  [max]="item.remainingAmount"
+                  step="1000"
+                  [(ngModel)]="paymentAmount"
+                />
+
+                <small>
+                  Số tiền còn phải thu:
+                  {{ dinhDangTien(item.remainingAmount) }}
+                </small>
+              </div>
+
+              <div class="form-group">
+                <label>Phương thức thanh toán</label>
+                <select [(ngModel)]="paymentMethod">
+                  <option value="CASH">Tiền mặt</option>
+                  <option value="BANK_TRANSFER">Chuyển khoản</option>
+                  <option value="EWALLET">Ví điện tử</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label>Ghi chú</label>
+                <textarea
+                  rows="2"
+                  maxlength="500"
+                  [(ngModel)]="paymentNotes"
+                  placeholder="Nhập ghi chú thanh toán..."
+                ></textarea>
+              </div>
+            </div>
+          }
+        }
+      </div>
+
+      <div class="modal-footer">
+        <button
+          type="button"
+          class="btn-secondary"
+          (click)="dongChiTiet()"
+        >
+          Đóng
+        </button>
+
+        @if (
+          !detailLoading() &&
+          (item.status === 'UNPAID' ||
+            item.status === 'PARTIALLY_PAID')
+        ) {
+          <button
+            type="button"
+            class="btn-danger"
+            [disabled]="processing()"
+            (click)="mienKhoanPhat()"
+          >
+            Miễn khoản phạt
+          </button>
+
+          <button
+            type="button"
+            class="btn-primary"
+            [disabled]="processing()"
+            (click)="thanhToan()"
+          >
+            {{ processing() ? 'Đang xử lý...' : 'Ghi nhận thanh toán' }}
+          </button>
+        }
+      </div>
+    </section>
+  </div>
+}

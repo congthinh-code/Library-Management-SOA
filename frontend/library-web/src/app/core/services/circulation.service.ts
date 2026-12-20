@@ -18,6 +18,23 @@ import {
   RenewalQuery,
   ApproveRenewalRequest,
   RejectRenewalRequest,
+  ReservationListResponse,
+  ReservationDetailResponse,
+  ReservationQuery,
+  CancelReservationRequest,
+  CancelReservationResponse,
+  ViolationListResponse,
+  ViolationDetailResponse,
+  ViolationQuery,
+  CreateViolationRequest,
+  UpdateViolationRequest,
+  ViolationMutationResponse,
+    FineListResponse,
+  FineDetailResponse,
+  FineQuery,
+  CreateFineRequest,
+  UpdateFinePaymentRequest,
+  FineMutationResponse,
 } from '../models/circulation.model';
 
 export interface LoanQuery {
@@ -153,6 +170,153 @@ export class CirculationService {
   ): Observable<RenewalDetailResponse> {
     return this.http.patch<RenewalDetailResponse>(
       `${this.apiUrl}/renewals/${id}/reject`,
+      request,
+    );
+  }
+
+
+  // ===============================
+  // RESERVATIONS
+  // ===============================
+
+  // Lấy danh sách đặt trước
+  findAllReservations(
+    query: ReservationQuery = {},
+  ): Observable<ReservationListResponse> {
+    let params = new HttpParams();
+
+    Object.entries(query).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        params = params.set(key, String(value));
+      }
+    });
+
+    return this.http.get<ReservationListResponse>(
+      `${this.apiUrl}/reservations`,
+      { params },
+    );
+  }
+
+  // Lấy chi tiết phiếu đặt trước
+  findOneReservation(
+    id: string,
+  ): Observable<ReservationDetailResponse> {
+    return this.http.get<ReservationDetailResponse>(
+      `${this.apiUrl}/reservations/${id}`,
+    );
+  }
+
+  // Hủy phiếu đặt trước
+  cancelReservation(
+    id: string,
+    request: CancelReservationRequest = {},
+  ): Observable<CancelReservationResponse> {
+    return this.http.patch<CancelReservationResponse>(
+      `${this.apiUrl}/reservations/${id}/cancel`,
+      request,
+    );
+  }
+
+  // ===============================
+// VIOLATIONS
+// ===============================
+
+// Lấy danh sách vi phạm
+findAllViolations(
+  query: ViolationQuery = {},
+): Observable<ViolationListResponse> {
+  let params = new HttpParams();
+
+  Object.entries(query).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') {
+      params = params.set(key, String(value));
+    }
+  });
+
+  return this.http.get<ViolationListResponse>(
+    `${this.apiUrl}/violations`,
+    { params },
+  );
+}
+
+// Lấy chi tiết vi phạm
+findOneViolation(
+  id: string,
+): Observable<ViolationDetailResponse> {
+  return this.http.get<ViolationDetailResponse>(
+    `${this.apiUrl}/violations/${id}`,
+  );
+}
+
+// Ghi nhận vi phạm
+createViolation(
+  request: CreateViolationRequest,
+): Observable<ViolationMutationResponse> {
+  return this.http.post<ViolationMutationResponse>(
+    `${this.apiUrl}/violations`,
+    request,
+  );
+}
+
+// Cập nhật vi phạm
+updateViolation(
+  id: string,
+  request: UpdateViolationRequest,
+): Observable<ViolationMutationResponse> {
+  return this.http.patch<ViolationMutationResponse>(
+    `${this.apiUrl}/violations/${id}`,
+    request,
+  );
+}
+
+  // ===============================
+  // FINES
+  // ===============================
+
+  // Lấy danh sách khoản phạt
+  findAllFines(
+    query: FineQuery = {},
+  ): Observable<FineListResponse> {
+    let params = new HttpParams();
+
+    Object.entries(query).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        params = params.set(key, String(value));
+      }
+    });
+
+    return this.http.get<FineListResponse>(
+      `${this.apiUrl}/fines`,
+      { params },
+    );
+  }
+
+  // Lấy chi tiết khoản phạt
+  findOneFine(
+    id: string,
+  ): Observable<FineDetailResponse> {
+    return this.http.get<FineDetailResponse>(
+      `${this.apiUrl}/fines/${id}`,
+    );
+  }
+
+  // Tạo khoản phạt từ vi phạm
+  createFine(
+    request: CreateFineRequest,
+  ): Observable<FineMutationResponse> {
+    return this.http.post<FineMutationResponse>(
+      `${this.apiUrl}/fines`,
+      request,
+    );
+  }
+
+  // Cập nhật thanh toán hoặc miễn khoản phạt
+  updateFinePayment(
+    id: string,
+    request: UpdateFinePaymentRequest,
+  ): Observable<FineMutationResponse> {
+    return this.http.patch<FineMutationResponse>(
+      `${this.apiUrl}/fines/${id}/payment`,
       request,
     );
   }
