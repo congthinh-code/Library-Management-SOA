@@ -42,6 +42,27 @@ import { AuthService } from '../core/athu';
         >
           Quản lý gia hạn sách
         </a>
+        <a
+          routerLink="/circulation/reservations"
+          routerLinkActive="active"
+          *ngIf="auth.coVaiTro('ADMIN','STAFF')"
+        >
+          Quản lý đặt trước sách
+        </a>
+        <a
+          routerLink="/circulation/violations"
+          routerLinkActive="active"
+          *ngIf="auth.coVaiTro('ADMIN','STAFF')"
+        >
+          Quản lý vi phạm
+        </a>
+        <a
+          routerLink="/circulation/fines"
+          routerLinkActive="active"
+          *ngIf="auth.coVaiTro('ADMIN','STAFF')"
+        >
+          Quản lý khoản phạt
+        </a>
         <a routerLink="/ho-so" routerLinkActive="active" *ngIf="auth.coVaiTro('READER')">Hồ sơ của tôi</a>
       </nav>
       <button class="logout" (click)="thoat()">Đăng xuất</button>

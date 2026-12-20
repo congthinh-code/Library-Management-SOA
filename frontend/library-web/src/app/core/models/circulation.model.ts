@@ -234,3 +234,258 @@ export interface RejectRenewalRequest {
   rejectReason: string;
 }
 
+
+// ===============================
+// RESERVATIONS
+// ===============================
+
+export type ReservationStatus =
+  | 'PENDING'
+  | 'READY_FOR_PICKUP'
+  | 'FULFILLED'
+  | 'CANCELLED'
+  | 'EXPIRED';
+
+export interface Reservation {
+  id: string;
+  reservationCode: string;
+  readerId: number;
+  bookId: string;
+  bookCopyId: string | null;
+  reservedAt: string;
+  expiresAt: string | null;
+  fulfilledAt: string | null;
+  cancelledAt: string | null;
+  status: ReservationStatus;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+  queuePosition?: number;
+  loan?: {
+    id: string;
+    loanCode?: string;
+  };
+}
+
+export interface ReservationListResponse {
+  data: Reservation[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface ReservationDetailResponse {
+  data: Reservation;
+}
+
+export interface ReservationQuery {
+  page?: number;
+  limit?: number;
+  status?: ReservationStatus;
+  readerId?: number;
+  bookId?: string;
+}
+
+export interface CancelReservationRequest {
+  readerId?: number;
+  notes?: string;
+}
+
+export interface CancelReservationResponse {
+  message: string;
+  data: Reservation;
+}
+
+// ===============================
+// VIOLATIONS
+// ===============================
+
+export type ViolationType =
+  | 'OVERDUE'
+  | 'DAMAGED_BOOK'
+  | 'LOST_BOOK'
+  | 'OTHER';
+
+export type ViolationStatus =
+  | 'OPEN'
+  | 'RESOLVED'
+  | 'WAIVED';
+
+export interface Violation {
+  id: string;
+  violationCode: string;
+  readerId: number;
+  loanId: string | null;
+  loanDetailId: string | null;
+  violationType: ViolationType;
+  overdueDays: number;
+  description: string;
+  status: ViolationStatus;
+  recordedBy: number | null;
+  recordedAt: string;
+  createdAt: string;
+  updatedAt: string;
+
+  loan?: {
+    id: string;
+    loanCode?: string;
+    readerId?: number;
+  } | null;
+
+  loanDetail?: {
+    id: string;
+    bookId?: string;
+    bookCopyId?: string;
+    dueDate?: string;
+    returnDate?: string | null;
+  } | null;
+
+  fine?: {
+    id: string;
+    fineCode?: string;
+    amount?: number;
+    paidAmount?: number;
+    status?: string;
+  } | null;
+}
+
+export interface ViolationListResponse {
+  data: Violation[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface ViolationDetailResponse {
+  data: Violation;
+}
+
+export interface ViolationQuery {
+  page?: number;
+  limit?: number;
+  readerId?: number;
+  loanId?: string;
+  loanDetailId?: string;
+  violationType?: ViolationType;
+  status?: ViolationStatus;
+}
+
+export interface CreateViolationRequest {
+  readerId: number;
+  loanId?: string;
+  loanDetailId?: string;
+  violationType: ViolationType;
+  overdueDays?: number;
+  description: string;
+  recordedBy?: number;
+  recordedAt?: string;
+}
+
+export interface UpdateViolationRequest {
+  description?: string;
+  status?: ViolationStatus;
+  overdueDays?: number;
+  recordedBy?: number;
+}
+
+export interface ViolationMutationResponse {
+  message: string;
+  data: Violation;
+}
+
+// ===============================
+// FINES
+// ===============================
+
+export type FineStatus =
+  | 'UNPAID'
+  | 'PARTIALLY_PAID'
+  | 'PAID'
+  | 'WAIVED';
+
+export type PaymentMethod =
+  | 'CASH'
+  | 'BANK_TRANSFER'
+  | 'EWALLET';
+
+export interface Fine {
+  id: string;
+  fineCode: string;
+  violationId: string;
+  readerId: number;
+  amount: number;
+  paidAmount: number;
+  remainingAmount: number;
+  status: FineStatus;
+  paymentMethod: PaymentMethod | null;
+  paidAt: string | null;
+  collectedBy: number | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+
+  violation?: {
+    id: string;
+    violationCode?: string;
+    violationType?: ViolationType;
+    description?: string;
+    status?: ViolationStatus;
+    loan?: {
+      id: string;
+      loanCode?: string;
+    } | null;
+    loanDetail?: {
+      id: string;
+      bookCopyId?: string;
+    } | null;
+  } | null;
+}
+
+export interface FineListResponse {
+  data: Fine[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface FineDetailResponse {
+  data: Fine;
+}
+
+export interface FineQuery {
+  page?: number;
+  limit?: number;
+  readerId?: number;
+  violationId?: string;
+  status?: FineStatus;
+}
+
+export interface UpdateFinePaymentRequest {
+  status?: FineStatus;
+  paidAmount?: number;
+  paymentMethod?: PaymentMethod;
+  collectedBy?: number;
+  notes?: string;
+}
+
+export interface FineMutationResponse {
+  message: string;
+  data: Fine;
+}
+
+export interface CreateFineRequest {
+  violationId: string;
+  amount: number;
+  createdBy?: number;
+  notes?: string;
+}
+

@@ -1,0 +1,299 @@
+
+<div class="page">
+  <header class="page-head">
+    <div>
+      <div class="crumb">
+        NGHIỆP VỤ <span>/</span> MƯỢN TRẢ SÁCH
+      </div>
+
+      <h1>Quản lý đặt trước sách</h1>
+
+      <p class="sub">
+        Theo dõi danh sách độc giả đặt trước sách và tình trạng xử lý phiếu.
+      </p>
+    </div>
+  </header>
+
+  <section class="panel">
+    <div class="panel-top">
+      <h2>Danh sách phiếu đặt trước</h2>
+      <span class="count">{{ total() }} phiếu</span>
+    </div>
+
+    <div class="tools reservation-tools">
+      <select [(ngModel)]="selectedStatus">
+        <option value="">Tất cả trạng thái</option>
+        <option value="PENDING">Đang chờ</option>
+        <option value="READY_FOR_PICKUP">Chờ nhận sách</option>
+        <option value="FULFILLED">Đã hoàn tất</option>
+        <option value="CANCELLED">Đã hủy</option>
+        <option value="EXPIRED">Hết hạn</option>
+      </select>
+
+      <input
+        type="number"
+        min="1"
+        [(ngModel)]="selectedReaderId"
+        placeholder="Mã độc giả"
+      />
+
+      <input
+        type="text"
+        [(ngModel)]="selectedBookId"
+        placeholder="Mã sách"
+      />
+
+      <button
+        type="button"
+        class="btn-primary"
+        (click)="timKiem()"
+      >
+        Tìm kiếm
+      </button>
+
+      <button
+        type="button"
+        class="btn-secondary"
+        (click)="lamMoi()"
+      >
+        Làm mới
+      </button>
+    </div>
+
+    @if (error() && !selectedReservation()) {
+      <p class="alert err">{{ error() }}</p>
+    }
+
+    @if (success()) {
+      <p class="alert success">{{ success() }}</p>
+    }
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>MÃ ĐẶT TRƯỚC</th>
+            <th>MÃ ĐỘC GIẢ</th>
+            <th>MÃ SÁCH</th>
+            <th>NGÀY ĐẶT</th>
+            <th>HẠN NHẬN SÁCH</th>
+            <th>TRẠNG THÁI</th>
+            <th>THAO TÁC</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          @if (loading()) {
+            <tr>
+              <td colspan="7" class="state">
+                Đang tải danh sách đặt trước...
+              </td>
+            </tr>
+          } @else if (reservations().length === 0) {
+            <tr>
+              <td colspan="7" class="state">
+                Không có phiếu đặt trước nào.
+              </td>
+            </tr>
+          } @else {
+            @for (item of reservations(); track item.id) {
+              <tr>
+                <td class="code">{{ item.reservationCode }}</td>
+
+                <td>{{ item.readerId }}</td>
+
+                <td>{{ item.bookId }}</td>
+
+                <td>{{ dinhDangNgay(item.reservedAt) }}</td>
+
+                <td>{{ dinhDangNgay(item.expiresAt) }}</td>
+
+                <td>
+                  <span
+                    class="status"
+                    [ngClass]="classTrangThai(item.status)"
+                  >
+                    {{ tenTrangThai(item.status) }}
+                  </span>
+                </td>
+
+                <td>
+                  <button
+                    type="button"
+                    class="btn-action"
+                    (click)="moChiTiet(item)"
+                  >
+                    Chi tiết
+                  </button>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="pager">
+      <span>
+        Trang {{ page() }} / {{ totalPages() || 1 }}
+      </span>
+
+      <div>
+        <button
+          type="button"
+          class="btn-secondary"
+          [disabled]="page() <= 1 || loading()"
+          (click)="doiTrang(page() - 1)"
+        >
+          Trước
+        </button>
+
+        <button
+          type="button"
+          class="btn-secondary"
+          [disabled]="page() >= totalPages() || loading()"
+          (click)="doiTrang(page() + 1)"
+        >
+          Sau
+        </button>
+      </div>
+    </div>
+  </section>
+
+  @if (selectedReservation(); as item) {
+    <div class="modal-backdrop" (click)="dongChiTiet()">
+      <section
+        class="reservation-modal"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="modal-head">
+          <div>
+            <span class="modal-label">THÔNG TIN ĐẶT TRƯỚC</span>
+            <h2>{{ item.reservationCode }}</h2>
+          </div>
+
+          <button
+            type="button"
+            class="close-btn"
+            (click)="dongChiTiet()"
+          >
+            ×
+          </button>
+        </div>
+
+        <div class="modal-body">
+          @if (detailLoading()) {
+            <p class="state">Đang tải chi tiết phiếu...</p>
+          } @else {
+            @if (error()) {
+              <p class="alert err">{{ error() }}</p>
+            }
+
+            <div class="info-grid">
+              <div class="info-item">
+                <span>Mã phiếu</span>
+                <strong>{{ item.reservationCode }}</strong>
+              </div>
+
+              <div class="info-item">
+                <span>Mã độc giả</span>
+                <strong>{{ item.readerId }}</strong>
+              </div>
+
+              <div class="info-item">
+                <span>Mã sách</span>
+                <strong>{{ item.bookId }}</strong>
+              </div>
+
+              <div class="info-item">
+                <span>Mã bản sao được phân bổ</span>
+                <strong>{{ item.bookCopyId || 'Chưa phân bổ' }}</strong>
+              </div>
+
+              <div class="info-item">
+                <span>Ngày đặt trước</span>
+                <strong>{{ dinhDangNgay(item.reservedAt) }}</strong>
+              </div>
+
+              <div class="info-item">
+                <span>Hạn nhận sách</span>
+                <strong>{{ dinhDangNgay(item.expiresAt) }}</strong>
+              </div>
+
+              <div class="info-item">
+                <span>Ngày hoàn tất</span>
+                <strong>{{ dinhDangNgay(item.fulfilledAt) }}</strong>
+              </div>
+
+              <div class="info-item">
+                <span>Ngày hủy</span>
+                <strong>{{ dinhDangNgay(item.cancelledAt) }}</strong>
+              </div>
+
+              <div class="info-item">
+                <span>Vị trí hàng đợi</span>
+                <strong>
+                  {{ item.queuePosition ?? 'Không áp dụng' }}
+                </strong>
+              </div>
+
+              <div class="info-item">
+                <span>Trạng thái</span>
+                <strong>
+                  <span
+                    class="status"
+                    [ngClass]="classTrangThai(item.status)"
+                  >
+                    {{ tenTrangThai(item.status) }}
+                  </span>
+                </strong>
+              </div>
+            </div>
+
+            <div class="reason-box">
+              <label>Ghi chú đặt trước</label>
+              <p>{{ item.notes || 'Không có ghi chú.' }}</p>
+            </div>
+
+            @if (coTheHuy(item.status)) {
+              <div class="form-group">
+                <label for="cancelNotes">
+                  Lý do hủy phiếu (không bắt buộc)
+                </label>
+
+                <textarea
+                  id="cancelNotes"
+                  rows="3"
+                  [(ngModel)]="cancelNotes"
+                  placeholder="Nhập lý do hủy đặt trước..."
+                ></textarea>
+              </div>
+            }
+          }
+        </div>
+
+        <div class="modal-footer">
+          <button
+            type="button"
+            class="btn-secondary"
+            [disabled]="processing()"
+            (click)="dongChiTiet()"
+          >
+            Đóng
+          </button>
+
+          @if (!detailLoading() && coTheHuy(item.status)) {
+            <button
+              type="button"
+              class="btn-cancel"
+              [disabled]="processing()"
+              (click)="huyDatTruoc()"
+            >
+              {{ processing() ? 'Đang hủy...' : 'Hủy đặt trước' }}
+            </button>
+          }
+        </div>
+      </section>
+    </div>
+  }
+</div>

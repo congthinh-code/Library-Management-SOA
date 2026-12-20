@@ -1,0 +1,477 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <div class="crumb">
+        NGHIỆP VỤ <span>/</span> MƯỢN TRẢ SÁCH
+      </div>
+
+      <h1>Quản lý vi phạm</h1>
+
+      <p class="sub">
+        Theo dõi, ghi nhận và cập nhật các vi phạm trong quá trình mượn trả sách.
+      </p>
+    </div>
+  </header>
+
+  <section class="panel">
+    <div class="panel-top">
+      <h2>Danh sách vi phạm</h2>
+      <span class="count">{{ total() }} vi phạm</span>
+    </div>
+
+    <div class="tools violation-tools">
+      <select [(ngModel)]="selectedType">
+        <option value="">Tất cả loại vi phạm</option>
+        <option value="OVERDUE">Trả sách quá hạn</option>
+        <option value="DAMAGED_BOOK">Làm hỏng sách</option>
+        <option value="LOST_BOOK">Làm mất sách</option>
+        <option value="OTHER">Khác</option>
+      </select>
+
+      <select [(ngModel)]="selectedStatus">
+        <option value="">Tất cả trạng thái</option>
+        <option value="OPEN">Chưa xử lý</option>
+        <option value="RESOLVED">Đã giải quyết</option>
+        <option value="WAIVED">Đã miễn</option>
+      </select>
+
+      <input
+        type="number"
+        min="1"
+        [(ngModel)]="selectedReaderId"
+        placeholder="Mã độc giả"
+      />
+
+      <button
+        type="button"
+        class="btn-primary"
+        (click)="timKiem()"
+      >
+        Tìm kiếm
+      </button>
+
+      <button
+        type="button"
+        class="btn-secondary"
+        (click)="lamMoi()"
+      >
+        Làm mới
+      </button>
+
+      <button
+        type="button"
+        class="btn-primary"
+        (click)="moTaoMoi()"
+      >
+        + Ghi nhận vi phạm
+      </button>
+    </div>
+
+    @if (error() && !selectedViolation() && !showCreate()) {
+      <p class="alert err">{{ error() }}</p>
+    }
+
+    @if (success()) {
+      <p class="alert success">{{ success() }}</p>
+    }
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>MÃ VI PHẠM</th>
+            <th>MÃ ĐỘC GIẢ</th>
+            <th>LOẠI VI PHẠM</th>
+            <th>SỐ NGÀY QUÁ HẠN</th>
+            <th>NGÀY GHI NHẬN</th>
+            <th>TRẠNG THÁI</th>
+            <th>THAO TÁC</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          @if (loading()) {
+            <tr>
+              <td colspan="7" class="state">
+                Đang tải danh sách vi phạm...
+              </td>
+            </tr>
+          } @else if (violations().length === 0) {
+            <tr>
+              <td colspan="7" class="state">
+                Không có dữ liệu vi phạm.
+              </td>
+            </tr>
+          } @else {
+            @for (item of violations(); track item.id) {
+              <tr>
+                <td>
+                  <span class="code">{{ item.violationCode }}</span>
+                </td>
+
+                <td>{{ item.readerId }}</td>
+
+                <td>{{ tenLoai(item.violationType) }}</td>
+
+                <td>
+                  {{ item.violationType === 'OVERDUE'
+                    ? item.overdueDays
+                    : '—' }}
+                </td>
+
+                <td>{{ dinhDangNgay(item.recordedAt) }}</td>
+
+                <td>
+                  <span class="status" [ngClass]="classTrangThai(item.status)">
+                    {{ tenTrangThai(item.status) }}
+                  </span>
+                </td>
+
+                <td>
+                  <button
+                    type="button"
+                    class="btn-action"
+                    (click)="moChiTiet(item)"
+                  >
+                    Chi tiết
+                  </button>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (total() > 0) {
+      <div class="pager">
+        <span>
+          Trang {{ page() }} / {{ totalPages() }}
+          — Tổng {{ total() }} vi phạm
+        </span>
+
+        <div>
+          <button
+            type="button"
+            class="btn-secondary"
+            [disabled]="page() <= 1 || loading()"
+            (click)="doiTrang(page() - 1)"
+          >
+            Trước
+          </button>
+
+          <button
+            type="button"
+            class="btn-secondary"
+            [disabled]="page() >= totalPages() || loading()"
+            (click)="doiTrang(page() + 1)"
+          >
+            Sau
+          </button>
+        </div>
+      </div>
+    }
+  </section>
+</div>
+
+@if (showCreate()) {
+  <div class="modal-backdrop" (click)="dongTaoMoi()">
+    <section
+      class="violation-modal"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-head">
+        <div>
+          <span class="modal-label">NGHIỆP VỤ MƯỢN TRẢ</span>
+          <h2>Ghi nhận vi phạm</h2>
+        </div>
+
+        <button
+          type="button"
+          class="close-btn"
+          (click)="dongTaoMoi()"
+        >
+          ×
+        </button>
+      </div>
+
+      <div class="modal-body">
+        @if (error()) {
+          <p class="alert err">{{ error() }}</p>
+        }
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Mã độc giả *</label>
+            <input
+              type="number"
+              min="1"
+              [(ngModel)]="createReaderId"
+              placeholder="Nhập mã độc giả"
+            />
+          </div>
+
+          <div class="form-group">
+            <label>Loại vi phạm *</label>
+            <select [(ngModel)]="createType">
+              <option value="OVERDUE">Trả sách quá hạn</option>
+              <option value="DAMAGED_BOOK">Làm hỏng sách</option>
+              <option value="LOST_BOOK">Làm mất sách</option>
+              <option value="OTHER">Khác</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Mã phiếu mượn</label>
+            <input
+              type="text"
+              [(ngModel)]="createLoanId"
+              placeholder="Có thể bỏ trống"
+            />
+          </div>
+
+          <div class="form-group">
+            <label>Mã chi tiết mượn</label>
+            <input
+              type="text"
+              [(ngModel)]="createLoanDetailId"
+              placeholder="Có thể bỏ trống"
+            />
+          </div>
+
+          @if (createType === 'OVERDUE') {
+            <div class="form-group">
+              <label>Số ngày quá hạn *</label>
+              <input
+                type="number"
+                min="1"
+                [(ngModel)]="createOverdueDays"
+              />
+            </div>
+          }
+
+          <div class="form-group">
+            <label>Mã người ghi nhận</label>
+            <input
+              type="number"
+              min="1"
+              [(ngModel)]="createRecordedBy"
+              placeholder="Có thể bỏ trống"
+            />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Mô tả vi phạm *</label>
+          <textarea
+            rows="4"
+            maxlength="500"
+            [(ngModel)]="createDescription"
+            placeholder="Nhập nội dung mô tả vi phạm..."
+          ></textarea>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button
+          type="button"
+          class="btn-secondary"
+          [disabled]="processing()"
+          (click)="dongTaoMoi()"
+        >
+          Đóng
+        </button>
+
+        <button
+          type="button"
+          class="btn-primary"
+          [disabled]="processing()"
+          (click)="taoViPham()"
+        >
+          {{ processing() ? 'Đang lưu...' : 'Lưu vi phạm' }}
+        </button>
+      </div>
+    </section>
+  </div>
+}
+
+@if (selectedViolation(); as item) {
+  <div class="modal-backdrop" (click)="dongChiTiet()">
+    <section
+      class="violation-modal"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-head">
+        <div>
+          <span class="modal-label">CHI TIẾT VI PHẠM</span>
+          <h2>{{ item.violationCode }}</h2>
+        </div>
+
+        <button
+          type="button"
+          class="close-btn"
+          (click)="dongChiTiet()"
+        >
+          ×
+        </button>
+      </div>
+
+      <div class="modal-body">
+        @if (error()) {
+          <p class="alert err">{{ error() }}</p>
+        }
+
+        @if (detailLoading()) {
+          <p class="state">Đang tải chi tiết...</p>
+        } @else {
+          <div class="info-grid">
+            <div class="info-item">
+              <span>Mã độc giả</span>
+              <strong>{{ item.readerId }}</strong>
+            </div>
+
+            <div class="info-item">
+              <span>Loại vi phạm</span>
+              <strong>{{ tenLoai(item.violationType) }}</strong>
+            </div>
+
+            <div class="info-item">
+              <span>Mã phiếu mượn</span>
+              <strong>{{ item.loanId || '—' }}</strong>
+            </div>
+
+            <div class="info-item">
+              <span>Mã chi tiết mượn</span>
+              <strong>{{ item.loanDetailId || '—' }}</strong>
+            </div>
+
+            <div class="info-item">
+              <span>Số ngày quá hạn</span>
+              <strong>
+                {{ item.violationType === 'OVERDUE'
+                  ? item.overdueDays
+                  : '—' }}
+              </strong>
+            </div>
+
+            <div class="info-item">
+              <span>Ngày ghi nhận</span>
+              <strong>{{ dinhDangNgay(item.recordedAt) }}</strong>
+            </div>
+
+            <div class="info-item">
+              <span>Người ghi nhận</span>
+              <strong>{{ item.recordedBy ?? '—' }}</strong>
+            </div>
+
+            <div class="info-item">
+              <span>Trạng thái hiện tại</span>
+              <strong>
+                <span class="status" [ngClass]="classTrangThai(item.status)">
+                  {{ tenTrangThai(item.status) }}
+                </span>
+              </strong>
+            </div>
+          </div>
+
+          <div class="reason-box">
+            <label>Mô tả vi phạm</label>
+            <p>{{ item.description }}</p>
+          </div>
+
+          @if (item.fine) {
+            <div class="fine-box">
+              <h3>Thông tin khoản phạt liên quan</h3>
+
+              <div class="info-grid">
+                <div class="info-item">
+                  <span>Mã khoản phạt</span>
+                  <strong>{{ item.fine.fineCode || item.fine.id }}</strong>
+                </div>
+
+                <div class="info-item">
+                  <span>Số tiền</span>
+                  <strong>{{ dinhDangTien(item.fine.amount) }}</strong>
+                </div>
+
+                <div class="info-item">
+                  <span>Đã thanh toán</span>
+                  <strong>{{ dinhDangTien(item.fine.paidAmount) }}</strong>
+                </div>
+
+                <div class="info-item">
+                  <span>Trạng thái khoản phạt</span>
+                  <strong>{{ item.fine.status || '—' }}</strong>
+                </div>
+              </div>
+            </div>
+          }
+
+          <div class="edit-section">
+            <h3>Cập nhật vi phạm</h3>
+
+            <div class="form-group">
+              <label>Trạng thái</label>
+              <select [(ngModel)]="editStatus">
+                <option value="OPEN">Chưa xử lý</option>
+                <option value="RESOLVED">Đã giải quyết</option>
+                <option value="WAIVED">Đã miễn</option>
+              </select>
+            </div>
+
+            @if (item.violationType === 'OVERDUE') {
+              <div class="form-group">
+                <label>Số ngày quá hạn</label>
+                <input
+                  type="number"
+                  min="1"
+                  [(ngModel)]="editOverdueDays"
+                />
+              </div>
+            }
+
+            <div class="form-group">
+              <label>Mã người ghi nhận</label>
+              <input
+                type="number"
+                min="1"
+                [(ngModel)]="editRecordedBy"
+                placeholder="Mã người ghi nhận"
+              />
+            </div>
+
+            <div class="form-group">
+              <label>Mô tả vi phạm</label>
+              <textarea
+                rows="3"
+                maxlength="500"
+                [(ngModel)]="editDescription"
+              ></textarea>
+            </div>
+          </div>
+        }
+      </div>
+
+      @if (!detailLoading()) {
+        <div class="modal-footer">
+          <button
+            type="button"
+            class="btn-secondary"
+            (click)="dongChiTiet()"
+          >
+            Đóng
+          </button>
+
+          <button
+            type="button"
+            class="btn-primary"
+            [disabled]="processing()"
+            (click)="capNhatViPham()"
+          >
+            {{ processing() ? 'Đang cập nhật...' : 'Lưu thay đổi' }}
+          </button>
+        </div>
+      }
+    </section>
+  </div>
+}

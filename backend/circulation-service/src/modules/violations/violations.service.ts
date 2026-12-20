@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, IsNull, Repository } from 'typeorm';
 import {
   ViolationStatus,
   ViolationType,
@@ -116,11 +116,11 @@ export class ViolationsService {
           `Đã tồn tại biên bản vi phạm [${dto.violationType}] (Mã: ${duplicateByDetail.violationCode}, ID: ${duplicateByDetail.id}) cho chi tiết khoản mượn ID = ${resolvedLoanDetailId}.`,
         );
       }
-    } else if (resolvedLoanId) {
+        } else if (resolvedLoanId) {
       const duplicateByLoan = await this.violationRepo.findOne({
         where: {
           loanId: resolvedLoanId,
-          loanDetailId: undefined,
+          loanDetailId: IsNull(),
           violationType: dto.violationType,
           status: In([ViolationStatus.OPEN, ViolationStatus.RESOLVED]),
         },

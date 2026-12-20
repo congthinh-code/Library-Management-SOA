@@ -13,6 +13,9 @@ import { ReturnCreate } from './features/circulation/return-create/return-create
 import { ReturnList } from './features/circulation/return-list/return-list';
 import { ReturnDetail } from './features/circulation/return-detail/return-detail';
 import { RenewalList } from './features/circulation/renewal-list/renewal-list';
+import { ReservationList } from './features/circulation/reservation-list/reservation-list';
+import { ViolationList } from './features/circulation/violation-list/violation-list';
+import { FineList } from './features/circulation/fine-list/fine-list';
 
 import { TongQuan } from './pages/tongquan';
 import { TaiKhoanPage } from './pages/taikhoan';
@@ -132,6 +135,24 @@ export const routes: Routes = [
       {
         path: 'circulation/renewals',
         component: RenewalList,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'STAFF'] }
+      },
+      {
+        path: 'circulation/reservations',
+        component: ReservationList,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'STAFF'] }
+      },
+      {
+        path: 'circulation/violations',
+        component: ViolationList,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'STAFF'] }
+      },
+      {
+        path: 'circulation/fines',
+        component: FineList,
         canActivate: [roleGuard],
         data: { roles: ['ADMIN', 'STAFF'] }
       },
