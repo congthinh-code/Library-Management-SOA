@@ -29,8 +29,8 @@ export class LoginComponent {
     private router: Router
   ) {
     this.loginForm = this.fb.group({
-      username: ['', [Validators.required]],
-      password: ['', [Validators.required]]
+      username: ['', [Validators.required, Validators.pattern(/.*\S.*/)]],
+      password: ['', [Validators.required, Validators.pattern(/.*\S.*/)]]
     });
   }
 
@@ -45,6 +45,8 @@ export class LoginComponent {
   onSubmit(): void {
     this.submitted = true;
     this.message = '';
+
+    if (this.isLoading) return;
 
     if (this.loginForm.invalid) {
       this.loginForm.markAllAsTouched();
