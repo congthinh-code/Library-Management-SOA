@@ -64,7 +64,7 @@ export class BookForm implements OnInit {
     this.authorService.findAll(1, 100).subscribe({
       next: (res) => {
         // Chỉ hiển thị chip tác giả khi lấy được dữ liệu thật từ Backend (tránh gửi ID mẫu không có trong SQL Server)
-        this.authors.set(this.authorService.usingFallback ? [] : (res.data ?? []));
+        this.authors.set(res.data ?? []);
       },
     });
 

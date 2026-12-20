@@ -8,7 +8,10 @@ import {
   Param,
   Patch,
   Post,
+  Delete,
+  ConflictException,
 } from '@nestjs/common';
+
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
@@ -17,7 +20,7 @@ import { BookCopiesService } from './book-copies.service';
 import { CreateBookCopyDto } from './dto/create-book-copy.dto';
 
 // ==========================================
-// Quản lý bản sao sách
+// Quản lý toàn bộ bản sao sách
 // ==========================================
 
 @Controller('copies')
@@ -26,6 +29,30 @@ export class BookCopiesController {
     @InjectRepository(BookCopy)
     private readonly bookCopyRepo: Repository<BookCopy>,
   ) {}
+
+  // GET /copies
+  @Get()
+  async findAll() {
+    const copies = await this.bookCopyRepo.find({
+      relations: {
+        book: true,
+      },
+      order: {
+        copy_id: 'ASC',
+      },
+    });
+
+    return {
+      data: copies.map((copy) => ({
+        id: String(copy.copy_id),
+        bookId: String(copy.book?.book_id ?? ''),
+        bookTitle: copy.book?.title ?? '',
+        copyCode: copy.copy_code,
+        status: copy.status,
+      })),
+      message: 'Success',
+    };
+  }
 
   // GET /copies/stats
   @Get('stats')
@@ -112,6 +139,32 @@ export class BookCopiesController {
       },
       message: 'Cập nhật trạng thái bản sao sách thành công',
     };
+  }
+
+  // DELETE /copies/:id
+  @Delete(':id')
+  async remove(@Param('id') id: string) {
+    const copy = await this.bookCopyRepo.findOne({
+      where: { copy_id: id },
+    });
+
+    if (!copy) {
+      throw new NotFoundException(
+        `Không tìm thấy bản sao sách với ID = ${id}`,
+      );
+    }
+
+    try {
+      await this.bookCopyRepo.remove(copy);
+
+      return {
+        message: 'Xóa bản sao sách thành công',
+      };
+    } catch (error) {
+      throw new ConflictException(
+        'Không thể xóa bản sao này vì đang được sử dụng trong dữ liệu nghiệp vụ.',
+      );
+    }
   }
 }
 
