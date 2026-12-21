@@ -38,7 +38,7 @@ export class ReportService {
           data: null,
           message:
             err?.status === 503
-              ? 'Chờ tích hợp dữ liệu từ service nguồn'
+              ? 'Chưa có dữ liệu thống kê'
               : 'Chưa thể tải số liệu',
         }),
       ),

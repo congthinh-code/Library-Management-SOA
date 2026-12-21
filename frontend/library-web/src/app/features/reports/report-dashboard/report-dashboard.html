@@ -37,7 +37,7 @@
       <div class="stat-label">TỔNG SỐ ĐỘC GIẢ</div>
       <div class="stat-value">{{ totalReaders() ?? '—' }}</div>
       <div class="stat-sub">
-        {{ totalReaders() !== null ? 'Hồ sơ độc giả trong hệ thống' : 'Chưa kết nối được dịch vụ độc giả' }}
+        {{ totalReaders() !== null ? 'Hồ sơ độc giả trong hệ thống' : 'Chưa có dữ liệu độc giả' }}
       </div>
     </article>
 
@@ -54,7 +54,7 @@
         @if (totalLoans() !== null || totalReturns() !== null) {
           {{ totalLoans() ?? 0 }} phiếu mượn · {{ totalReturns() ?? 0 }} lượt trả
         } @else {
-          Chưa kết nối được dịch vụ mượn trả
+          Chưa có dữ liệu mượn trả
         }
       </div>
     </article>
@@ -126,7 +126,7 @@
   <section class="panel">
     <div class="panel-top">
       <h2>Thống kê sách quá hạn</h2>
-      <span class="count">{{ overdueReport().available ? 'Đã kết nối' : 'Đang cập nhật' }}</span>
+      <span class="count">{{ overdueItems().length }} phiếu</span>
     </div>
 
     @if (overdueItems().length > 0) {
@@ -157,7 +157,7 @@
         @if (overdueReport().available) {
           Hiện không có sách quá hạn.
         } @else {
-          Số liệu chi tiết sách quá hạn sẽ hiển thị khi dịch vụ mượn trả hoàn tất tích hợp báo cáo quá hạn.
+          Hiện chưa có dữ liệu thống kê sách quá hạn.
         }
       </p>
     }
