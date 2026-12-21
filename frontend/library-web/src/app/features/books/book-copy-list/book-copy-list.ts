@@ -2,6 +2,7 @@ import { Component, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { catchError, map, throwError } from 'rxjs';
 
 import { BookService } from '../../../core/services/book.service';
 import { BookCopyService } from '../../../core/services/book-copy.service';
@@ -83,15 +84,27 @@ export class BookCopyList implements OnInit {
     this.error.set('');
     this.loading.set(true);
 
-    this.copyService.findAll().subscribe({
-      next: (res) => {
+    const request$ = this.selectedBookId
+      ? this.copyService.findByBook(this.selectedBookId).pipe(map((res) => res.data ?? []))
+      : this.copyService.findAll().pipe(
+          map((res) => res.data ?? []),
+          catchError((err) => {
+            if (err?.status === 404 && this.books().length > 0) {
+              return this.copyService.findAllAcrossBooks(this.books());
+            }
+            return throwError(() => err);
+          }),
+        );
+
+    request$.subscribe({
+      next: (allCopies) => {
         const kw = this.search.trim().toLowerCase();
 
-        const list = (res.data ?? []).filter((copy) => {
+        const list = allCopies.filter((copy) => {
           const matchKw =
             !kw ||
             copy.copyCode.toLowerCase().includes(kw) ||
-            (copy.bookTitle ?? '').toLowerCase().includes(kw);
+            this.tenSach(copy).toLowerCase().includes(kw);
 
           const matchBook =
             !this.selectedBookId || copy.bookId === this.selectedBookId;
@@ -106,9 +119,15 @@ export class BookCopyList implements OnInit {
         this.loading.set(false);
       },
       error: (err) => {
-        this.error.set(
-          extractCatalogError(err, 'Không tải được danh sách bản sao sách.'),
-        );
+        if (err?.status === 404) {
+          this.error.set(
+            'Không tải được danh sách bản sao sách từ máy chủ.',
+          );
+        } else {
+          this.error.set(
+            extractCatalogError(err, 'Không tải được danh sách bản sao sách.'),
+          );
+        }
         this.copies.set([]);
         this.loading.set(false);
       },
@@ -169,7 +188,9 @@ export class BookCopyList implements OnInit {
         },
         error: (err) => {
           this.modalError.set(
-            extractCatalogError(err, 'Không thể thêm bản sao.'),
+            err?.status === 404
+              ? 'Không thể thêm bản sao sách lúc này. Vui lòng thử lại sau.'
+              : extractCatalogError(err, 'Không thể thêm bản sao.'),
           );
           this.saving.set(false);
         },
