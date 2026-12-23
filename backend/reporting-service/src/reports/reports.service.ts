@@ -1,8 +1,5 @@
 
-import {
-  Injectable,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { CatalogClientService } from './catalog-client.service';
 import { ReaderClientService } from './reader-client.service';
 import { CirculationClientService } from './circulation-client.service';
@@ -26,22 +23,18 @@ export class ReportsService {
         booksResult.status === 'fulfilled'
           ? booksResult.value.totalBooks
           : null,
-
       totalCopies:
         copiesResult.status === 'fulfilled'
           ? copiesResult.value.totalCopies
           : null,
-
       availableCopies:
         copiesResult.status === 'fulfilled'
           ? copiesResult.value.availableCopies
           : null,
-
       byStatus:
         copiesResult.status === 'fulfilled'
           ? copiesResult.value.byStatus
           : null,
-
       availability: {
         books: booksResult.status === 'fulfilled',
         copies: copiesResult.status === 'fulfilled',
@@ -73,39 +66,31 @@ export class ReportsService {
         booksResult.status === 'fulfilled'
           ? booksResult.value.totalBooks
           : null,
-
       totalCopies:
         copiesResult.status === 'fulfilled'
           ? copiesResult.value.totalCopies
           : null,
-
       availableCopies:
         copiesResult.status === 'fulfilled'
           ? copiesResult.value.availableCopies
           : null,
-
       totalReaders:
         readersResult.status === 'fulfilled'
           ? readersResult.value.totalReaders
           : null,
-
       totalReturns:
         returnsResult.status === 'fulfilled'
           ? returnsResult.value.totalReturns
           : null,
-
       totalLoans:
         loansResult.status === 'fulfilled'
           ? loansResult.value.totalLoans
           : null,
-
       availability: {
         catalog:
           booksResult.status === 'fulfilled' &&
           copiesResult.status === 'fulfilled',
-
         readers: readersResult.status === 'fulfilled',
-
         circulation:
           returnsResult.status === 'fulfilled' &&
           loansResult.status === 'fulfilled',
@@ -117,16 +102,16 @@ export class ReportsService {
     return this.circulationClientService.getLoansSummary();
   }
 
-  getOverdue() {
-    return this.notAvailable('overdue');
+  async getOverdue() {
+    return this.circulationClientService.getOverdueSummary();
   }
 
-  getViolations() {
-    return this.notAvailable('violations');
+  async getViolations() {
+    return this.circulationClientService.getViolationsSummary();
   }
 
-  getFines() {
-    return this.notAvailable('fines');
+  async getFines() {
+    return this.circulationClientService.getFinesSummary();
   }
 
   async getInventory() {
@@ -147,11 +132,5 @@ export class ReportsService {
         availability: false,
       };
     }
-  }
-
-  private notAvailable(report: string): never {
-    throw new ServiceUnavailableException(
-      `Report "${report}" is waiting for source service API integration`,
-    );
   }
 }
