@@ -35,3 +35,23 @@ export interface OptionalReportResult<T> {
   data: T | null;
   message?: string;
 }
+
+export interface OverdueReportResponse {
+  totalOverdueLoans: number;
+}
+
+export interface ViolationsReportResponse {
+  totalViolations: number;
+  byType: Record<string, number>;
+  byStatus: Record<string, number>;
+}
+
+export interface FinesReportResponse {
+  totalFines: number;
+  totalFineAmount: number;
+  totalPaidAmount: number;
+  totalOutstandingAmount: number;
+  unpaidFines: number;
+  paidFines: number;
+  waivedFines: number;
+}

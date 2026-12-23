@@ -28,7 +28,7 @@ export class ReportService {
   }
 
   getOptionalReport<T = Record<string, unknown>>(
-    endpoint: 'readers' | 'loans' | 'overdue',
+    endpoint: 'readers' | 'loans' | 'overdue' | 'violations' | 'fines',
   ): Observable<OptionalReportResult<T>> {
     return this.http.get<T>(`${this.baseUrl}/${endpoint}`).pipe(
       map((data) => ({ available: true, data })),
