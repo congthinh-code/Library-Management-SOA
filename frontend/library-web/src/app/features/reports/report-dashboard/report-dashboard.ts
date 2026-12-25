@@ -4,8 +4,11 @@ import { catchError, forkJoin, of } from 'rxjs';
 import { ReportService } from '../../../core/services/report.service';
 import {
   BooksReportResponse,
+  FinesReportResponse,
   OptionalReportResult,
+  OverdueReportResponse,
   OverviewReportResponse,
+  ViolationsReportResponse,
 } from '../../../core/models/report.model';
 import { extractCatalogError } from '../../../core/models/catalog.model';
 
@@ -17,12 +20,32 @@ interface StatusBarItem {
   colorClass: string;
 }
 
+interface KeyCountItem {
+  key: string;
+  label: string;
+  count: number;
+}
+
 const STATUS_META: Record<string, { label: string; colorClass: string }> = {
   AVAILABLE: { label: 'Sẵn sàng', colorClass: 'avail' },
   ON_LOAN: { label: 'Đang mượn', colorClass: 'loan' },
   ON_HOLD: { label: 'Đang giữ', colorClass: 'hold' },
   DAMAGED: { label: 'Hư hỏng', colorClass: 'damaged' },
   LOST: { label: 'Mất', colorClass: 'lost' },
+};
+
+const VIOLATION_TYPE_LABELS: Record<string, string> = {
+  OVERDUE: 'Trả sách quá hạn',
+  DAMAGED: 'Làm hư hỏng sách',
+  LOST: 'Làm mất sách',
+  LATE_RETURN: 'Trả trễ hạn',
+};
+
+const VIOLATION_STATUS_LABELS: Record<string, string> = {
+  OPEN: 'Đang mở',
+  PENDING: 'Chờ xử lý',
+  RESOLVED: 'Đã xử lý',
+  CLOSED: 'Đã đóng',
 };
 
 @Component({
@@ -35,7 +58,15 @@ const STATUS_META: Record<string, { label: string; colorClass: string }> = {
 export class ReportDashboard implements OnInit {
   overviewReport = signal<OverviewReportResponse | null>(null);
   booksReport = signal<BooksReportResponse | null>(null);
-  overdueReport = signal<OptionalReportResult<Record<string, unknown>>>({
+  overdueReport = signal<OptionalReportResult<OverdueReportResponse>>({
+    available: false,
+    data: null,
+  });
+  violationsReport = signal<OptionalReportResult<ViolationsReportResponse>>({
+    available: false,
+    data: null,
+  });
+  finesReport = signal<OptionalReportResult<FinesReportResponse>>({
     available: false,
     data: null,
   });
@@ -61,6 +92,9 @@ export class ReportDashboard implements OnInit {
   totalReaders = computed(() => this.overviewReport()?.totalReaders ?? null);
   totalLoans = computed(() => this.overviewReport()?.totalLoans ?? null);
   totalReturns = computed(() => this.overviewReport()?.totalReturns ?? null);
+  totalOverdueLoans = computed(
+    () => this.overdueReport().data?.totalOverdueLoans ?? null,
+  );
 
   statusBars = computed<StatusBarItem[]>(() => {
     const report = this.booksReport();
@@ -88,11 +122,24 @@ export class ReportDashboard implements OnInit {
       });
   });
 
-  overdueItems = computed<Record<string, unknown>[]>(() => {
-    const d = this.overdueReport().data;
-    if (!d) return [];
-    const list = d['items'] ?? d['data'];
-    return Array.isArray(list) ? (list as Record<string, unknown>[]) : [];
+  violationTypes = computed<KeyCountItem[]>(() => {
+    const byType = this.violationsReport().data?.byType;
+    if (!byType) return [];
+    return Object.entries(byType).map(([key, count]) => ({
+      key,
+      label: VIOLATION_TYPE_LABELS[key] ?? key,
+      count,
+    }));
+  });
+
+  violationStatuses = computed<KeyCountItem[]>(() => {
+    const byStatus = this.violationsReport().data?.byStatus;
+    if (!byStatus) return [];
+    return Object.entries(byStatus).map(([key, count]) => ({
+      key,
+      label: VIOLATION_STATUS_LABELS[key] ?? key,
+      count,
+    }));
   });
 
   constructor(private readonly reportService: ReportService) {}
@@ -112,12 +159,17 @@ export class ReportDashboard implements OnInit {
       books: this.reportService
         .getBooksReport()
         .pipe(catchError(() => of(null))),
-      overdue: this.reportService.getOptionalReport('overdue'),
+      overdue: this.reportService.getOptionalReport<OverdueReportResponse>('overdue'),
+      violations:
+        this.reportService.getOptionalReport<ViolationsReportResponse>('violations'),
+      fines: this.reportService.getOptionalReport<FinesReportResponse>('fines'),
     }).subscribe({
-      next: ({ overview, books, overdue }) => {
+      next: ({ overview, books, overdue, violations, fines }) => {
         this.overviewReport.set(overview);
         this.booksReport.set(books);
         this.overdueReport.set(overdue);
+        this.violationsReport.set(violations);
+        this.finesReport.set(fines);
 
         if (!overview && !books) {
           this.error.set(

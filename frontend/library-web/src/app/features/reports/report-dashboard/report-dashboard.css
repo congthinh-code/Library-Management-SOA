@@ -50,9 +50,21 @@
 .dot-label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: #1f2937; }
 .dot-label i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 
+.report-cols { margin-bottom: 20px; }
+.mini-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.mini-head { font-size: 11px; font-weight: 700; color: #6b7280; letter-spacing: .5px; margin-bottom: 8px; }
+.mini-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-size: 14px; color: #374151; }
+.mini-row:last-child { border-bottom: 0; }
+.fine-summary { display: grid; gap: 4px; }
+.ok-text { color: #0f9d9a; }
+.warn-text { color: #d97706; }
+.fine-badges { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; padding-top: 8px; border-top: 1px solid #f1f5f9; font-size: 13px; color: #4b5563; }
+.overdue-box { display: flex; justify-content: space-between; align-items: center; padding: 8px 4px; }
+.overdue-num { font-size: 28px; font-weight: 800; color: #d97706; line-height: 1.1; }
+
 @media (max-width: 1100px) {
   .stats-grid { grid-template-columns: repeat(2, 1fr); }
-  .report-cols { grid-template-columns: 1fr; }
+  .report-cols, .mini-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 600px) {

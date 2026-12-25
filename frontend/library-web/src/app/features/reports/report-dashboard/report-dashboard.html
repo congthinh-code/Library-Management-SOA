@@ -123,43 +123,97 @@
     </section>
   </div>
 
+  <div class="report-cols">
+    <section class="panel">
+      <div class="panel-top">
+        <h2>Thống kê vi phạm</h2>
+        <span class="count">{{ violationsReport().data?.totalViolations ?? 0 }} vi phạm</span>
+      </div>
+
+      @if (loading()) {
+        <p class="state">Đang tải dữ liệu vi phạm...</p>
+      } @else if (!violationsReport().available) {
+        <p class="state">Chưa có dữ liệu thống kê vi phạm.</p>
+      } @else if (violationTypes().length === 0 && violationStatuses().length === 0) {
+        <p class="state">Hiện chưa ghi nhận vi phạm nào.</p>
+      } @else {
+        <div class="mini-grid">
+          <div>
+            <div class="mini-head">THEO LOẠI VI PHẠM</div>
+            @for (item of violationTypes(); track item.key) {
+              <div class="mini-row">
+                <span>{{ item.label }}</span>
+                <strong>{{ item.count }}</strong>
+              </div>
+            }
+          </div>
+          <div>
+            <div class="mini-head">THEO TRẠNG THÁI</div>
+            @for (item of violationStatuses(); track item.key) {
+              <div class="mini-row">
+                <span>{{ item.label }}</span>
+                <strong>{{ item.count }}</strong>
+              </div>
+            }
+          </div>
+        </div>
+      }
+    </section>
+
+    <section class="panel">
+      <div class="panel-top">
+        <h2>Thống kê tiền phạt</h2>
+        <span class="count">{{ finesReport().data?.totalFines ?? 0 }} khoản phạt</span>
+      </div>
+
+      @if (loading()) {
+        <p class="state">Đang tải dữ liệu tiền phạt...</p>
+      } @else if (!finesReport().available || !finesReport().data) {
+        <p class="state">Chưa có dữ liệu thống kê tiền phạt.</p>
+      } @else {
+        <div class="fine-summary">
+          <div class="mini-row">
+            <span>Tổng tiền phạt</span>
+            <strong>{{ finesReport().data!.totalFineAmount | number:'1.0-0' }} đ</strong>
+          </div>
+          <div class="mini-row">
+            <span>Đã thanh toán</span>
+            <strong class="ok-text">{{ finesReport().data!.totalPaidAmount | number:'1.0-0' }} đ</strong>
+          </div>
+          <div class="mini-row">
+            <span>Còn nợ</span>
+            <strong class="warn-text">{{ finesReport().data!.totalOutstandingAmount | number:'1.0-0' }} đ</strong>
+          </div>
+          <div class="fine-badges">
+            <span>Chưa thu đủ: <strong>{{ finesReport().data!.unpaidFines }}</strong></span>
+            <span>Đã thu: <strong>{{ finesReport().data!.paidFines }}</strong></span>
+            <span>Miễn giảm: <strong>{{ finesReport().data!.waivedFines }}</strong></span>
+          </div>
+        </div>
+      }
+    </section>
+  </div>
+
   <section class="panel">
     <div class="panel-top">
       <h2>Thống kê sách quá hạn</h2>
-      <span class="count">{{ overdueItems().length }} phiếu</span>
+      <span class="count">{{ totalOverdueLoans() ?? 0 }} phiếu quá hạn</span>
     </div>
 
-    @if (overdueItems().length > 0) {
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>MÃ PHIẾU</th>
-              <th>ĐỘC GIẢ</th>
-              <th>HẠN TRẢ</th>
-              <th>TRẠNG THÁI</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (row of overdueItems(); track $index) {
-              <tr>
-                <td class="muted">#{{ row['loanId'] ?? row['id'] ?? '—' }}</td>
-                <td><strong>{{ row['readerName'] ?? row['readerId'] ?? '—' }}</strong></td>
-                <td>{{ row['dueAt'] ?? '—' }}</td>
-                <td><span class="tag">Quá hạn</span></td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+    @if (loading()) {
+      <p class="state">Đang tải dữ liệu quá hạn...</p>
+    } @else if (!overdueReport().available) {
+      <p class="state">Hiện chưa có dữ liệu thống kê sách quá hạn.</p>
+    } @else if ((totalOverdueLoans() ?? 0) === 0) {
+      <p class="state">Hiện không có phiếu mượn nào bị quá hạn.</p>
     } @else {
-      <p class="state">
-        @if (overdueReport().available) {
-          Hiện không có sách quá hạn.
-        } @else {
-          Hiện chưa có dữ liệu thống kê sách quá hạn.
-        }
-      </p>
+      <div class="overdue-box">
+        <div>
+          <div class="overdue-num">{{ totalOverdueLoans() }}</div>
+          <div class="sub">phiếu mượn đang quá hạn cần theo dõi và nhắc trả</div>
+        </div>
+        <span class="tag">Cần xử lý</span>
+      </div>
     }
   </section>
 </div>
