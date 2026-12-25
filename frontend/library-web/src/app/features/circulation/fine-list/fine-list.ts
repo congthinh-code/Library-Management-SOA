@@ -2,12 +2,15 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { EMPTY, Subscription, expand, reduce } from 'rxjs';
 
 import { CirculationService } from '../../../core/services/circulation.service';
 import {
   Fine,
   FineStatus,
   PaymentMethod,
+  Violation,
+  ViolationType,
 } from '../../../core/models/circulation.model';
 
 @Component({
@@ -42,6 +45,12 @@ export class FineList implements OnInit {
   createViolationId = '';
   createAmount: number | null = null;
   createNotes = '';
+
+  // Vi phạm đủ điều kiện lập khoản phạt
+  eligibleViolations = signal<Violation[]>([]);
+  violationsLoading = signal(false);
+  violationsError = signal('');
+  private violationsSub?: Subscription;
 
   // Form thanh toán
   paymentAmount: number | null = null;
@@ -177,11 +186,69 @@ export class FineList implements OnInit {
     this.error.set('');
     this.success.set('');
     this.showCreate.set(true);
+    this.taiViPhamHopLe();
   }
 
   dongTaoMoi(): void {
+    this.violationsSub?.unsubscribe();
+    this.violationsLoading.set(false);
     this.showCreate.set(false);
     this.resetCreateForm();
+  }
+
+  // Tải mọi trang vi phạm, giữ lại vi phạm Backend cho phép lập khoản phạt:
+  // chưa được miễn (WAIVED) và chưa có khoản phạt.
+  taiViPhamHopLe(): void {
+    const limit = 100; // mức tối đa Backend cho phép
+
+    this.violationsSub?.unsubscribe();
+    this.createViolationId = '';
+    this.eligibleViolations.set([]);
+    this.violationsError.set('');
+    this.violationsLoading.set(true);
+
+    this.violationsSub = this.circulationService
+      .findAllViolations({ page: 1, limit })
+      .pipe(
+        expand((res) =>
+          res.meta.page < res.meta.totalPages
+            ? this.circulationService.findAllViolations({
+                page: res.meta.page + 1,
+                limit,
+              })
+            : EMPTY,
+        ),
+        reduce(
+          (all, res) => all.concat(res.data ?? []),
+          [] as Violation[],
+        ),
+      )
+      .subscribe({
+        next: (all) => {
+          this.eligibleViolations.set(
+            all.filter((v) => v.status !== 'WAIVED' && !v.fine),
+          );
+          this.violationsLoading.set(false);
+        },
+        error: (err) => {
+          this.violationsError.set(this.layThongBaoLoi(
+            err,
+            'Không tải được danh sách vi phạm.',
+          ));
+          this.violationsLoading.set(false);
+        },
+      });
+  }
+
+  tenLoaiViPham(type: ViolationType): string {
+    const labels: Record<ViolationType, string> = {
+      OVERDUE: 'Trả sách quá hạn',
+      DAMAGED_BOOK: 'Làm hỏng sách',
+      LOST_BOOK: 'Làm mất sách',
+      OTHER: 'Khác',
+    };
+
+    return labels[type] ?? type;
   }
 
   resetCreateForm(): void {
@@ -199,11 +266,12 @@ export class FineList implements OnInit {
   taoKhoanPhat(): void {
     if (this.processing()) return;
 
-    const violationId = this.createViolationId.trim();
+    // Violation.id (chuỗi số), không phải violationCode
+    const violationId = String(this.createViolationId);
     const amount = Number(this.createAmount);
 
     if (!violationId) {
-      this.error.set('Vui lòng nhập mã vi phạm.');
+      this.error.set('Vui lòng chọn vi phạm.');
       return;
     }
 
@@ -236,6 +304,11 @@ export class FineList implements OnInit {
           'Không thể tạo khoản phạt.',
         ));
         this.processing.set(false);
+
+        // Vi phạm vừa được miễn hoặc vừa có khoản phạt: tải lại danh sách chọn
+        if (err?.status === 409 && this.showCreate()) {
+          this.taiViPhamHopLe();
+        }
       },
     });
   }
