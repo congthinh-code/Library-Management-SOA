@@ -202,12 +202,41 @@
         </p>
 
         <div class="form-group">
-          <label>Mã vi phạm *</label>
-          <input
-            type="text"
+          <label for="createViolationId">Vi phạm *</label>
+          <select
+            id="createViolationId"
             [(ngModel)]="createViolationId"
-            placeholder="Nhập ID vi phạm"
-          />
+            [disabled]="violationsLoading() || processing()"
+          >
+            <option value="">
+              {{ violationsLoading()
+                ? 'Đang tải danh sách vi phạm...'
+                : '-- Chọn vi phạm --' }}
+            </option>
+
+            @for (v of eligibleViolations(); track v.id) {
+              <option [value]="v.id">
+                {{ v.violationCode }} - Độc giả {{ v.readerId }}
+                - {{ tenLoaiViPham(v.violationType) }}
+                {{ v.status === 'RESOLVED' ? '(Đã giải quyết)' : '' }}
+              </option>
+            }
+          </select>
+
+          @if (violationsError()) {
+            <p class="alert err">{{ violationsError() }}</p>
+            <button
+              type="button"
+              class="btn-secondary"
+              (click)="taiViPhamHopLe()"
+            >
+              Tải lại danh sách vi phạm
+            </button>
+          } @else if (
+            !violationsLoading() && eligibleViolations().length === 0
+          ) {
+            <small>Không có vi phạm nào đủ điều kiện tạo khoản phạt.</small>
+          }
         </div>
 
         <div class="form-group">
@@ -245,7 +274,7 @@
         <button
           type="button"
           class="btn-primary"
-          [disabled]="processing()"
+          [disabled]="processing() || violationsLoading()"
           (click)="taoKhoanPhat()"
         >
           {{ processing() ? 'Đang xử lý...' : 'Tạo khoản phạt' }}
