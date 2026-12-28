@@ -72,6 +72,7 @@ export class LoansService {
     dto: CreateLoanDto,
     idempotencyKey?: string,
     authHeader?: string,
+    portalFulfillment = false,
   ): Promise<CreateLoanEnvelopeResponseDto> {
     // 0. Kiểm tra Idempotency-Key chống tạo giao dịch trùng khi client retry
     if (idempotencyKey) {
@@ -125,13 +126,57 @@ export class LoansService {
       );
     }
 
+    // Xác nhận giao sách từ Reader Portal: chỉ một bản sao đúng đầu sách.
+    let expectedReservation: Reservation | null = null;
+    if (portalFulfillment) {
+      if (!dto.reservationId || dto.items.length !== 1) {
+        throw new BadRequestException('Chọn đúng một bản sao cho yêu cầu.');
+      }
+      expectedReservation = await this.reservationRepository.findOne({
+        where: { id: dto.reservationId },
+      });
+      if (!expectedReservation || Number(expectedReservation.readerId) !== Number(dto.readerId)
+        || ![ReservationStatus.PENDING, ReservationStatus.READY_FOR_PICKUP].includes(expectedReservation.status)) {
+        throw new ConflictException('Yêu cầu không còn chờ xử lý.');
+      }
+      if (expectedReservation.expiresAt && new Date(expectedReservation.expiresAt) <= now) {
+        throw new ConflictException('Yêu cầu đã quá hạn nhận sách.');
+      }
+    }
+
     const verifiedCopies = new Map<string, BookCopyInfo>();
     for (const item of dto.items) {
-      const copyInfo = await this.catalogClient.getAndValidateCopy(
-        item.bookCopyId,
-        authHeader,
-      );
+      const copyInfo = expectedReservation
+        ? await this.catalogClient.getCopyById(item.bookCopyId, authHeader)
+        : await this.catalogClient.getAndValidateCopy(item.bookCopyId, authHeader);
+      if (expectedReservation) {
+        if (String(copyInfo.bookId) !== String(expectedReservation.bookId)) {
+          throw new BadRequestException('Bản sao không thuộc đầu sách đã đăng ký.');
+        }
+        const ready = expectedReservation.status === ReservationStatus.READY_FOR_PICKUP;
+        if (ready && String(expectedReservation.bookCopyId) !== String(item.bookCopyId)) {
+          throw new ConflictException('Phải chọn đúng bản sao đã phân bổ.');
+        }
+        const status = String(copyInfo.status).toUpperCase();
+        if (status !== 'AVAILABLE' && !(ready && status === 'RESERVED')) {
+          throw new ConflictException('Bản sao không còn sẵn sàng giao. Vui lòng làm mới.');
+        }
+      }
       verifiedCopies.set(item.bookCopyId, copyInfo);
+    }
+
+    if (portalFulfillment && expectedReservation) {
+      const alreadyBorrowing = await this.loanDetailRepository
+        .createQueryBuilder('detail')
+        .innerJoin('detail.loan', 'loan')
+        .where('loan.readerId = :readerId', { readerId: dto.readerId })
+        .andWhere('detail.bookId = :bookId', { bookId: expectedReservation.bookId })
+        .andWhere('detail.status IN (:...statuses)', {
+          statuses: [LoanDetailStatus.BORROWED, LoanDetailStatus.OVERDUE],
+        }).getCount();
+      if (alreadyBorrowing > 0) {
+        throw new ConflictException('Độc giả đang mượn đầu sách này.');
+      }
     }
 
     // 4. Thực thi lưu Database trong Transaction SQL + Cập nhật Catalog Service có Bù trừ (Saga)
@@ -169,9 +214,24 @@ export class LoansService {
           );
         }
 
-        reservation.status = ReservationStatus.FULFILLED;
-        reservation.fulfilledAt = now;
-        await queryRunner.manager.save(Reservation, reservation);
+        if (portalFulfillment) {
+          if (!expectedReservation || reservation.status !== expectedReservation.status
+            || String(reservation.bookCopyId) !== String(expectedReservation.bookCopyId)) {
+            throw new ConflictException('Yêu cầu vừa thay đổi. Vui lòng làm mới.');
+          }
+          const changed = await queryRunner.manager.update(Reservation,
+            { id: reservation.id, status: expectedReservation.status },
+            { status: ReservationStatus.FULFILLED, fulfilledAt: now,
+              bookCopyId: dto.items[0].bookCopyId },
+          );
+          if (changed.affected !== 1) {
+            throw new ConflictException('Yêu cầu đã được xử lý. Vui lòng làm mới.');
+          }
+        } else {
+          reservation.status = ReservationStatus.FULFILLED;
+          reservation.fulfilledAt = now;
+          await queryRunner.manager.save(Reservation, reservation);
+        }
       }
 
       // Tạo phiếu mượn (Loan)
@@ -251,7 +311,7 @@ export class LoansService {
           try {
             await this.catalogClient.updateCopyStatus(
               copyId,
-              'AVAILABLE',
+              verifiedCopies.get(copyId)?.status === 'RESERVED' ? 'RESERVED' : 'AVAILABLE',
               authHeader,
             );
           } catch (rollbackErr) {

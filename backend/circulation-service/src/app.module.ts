@@ -12,6 +12,8 @@ import { ReservationsModule } from './modules/reservations/reservations.module.j
 import { ReturnsModule } from './modules/returns/returns.module.js';
 import { ViolationsModule } from './modules/violations/violations.module.js';
 
+import { ReaderPortalModule } from './modules/reader-portal/reader-portal.module.js';
+
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -31,6 +33,7 @@ import { ViolationsModule } from './modules/violations/violations.module.js';
     ReservationsModule,
     ViolationsModule,
     FinesModule,
+    ReaderPortalModule,
   ],
   controllers: [AppController],
   providers: [AppService],

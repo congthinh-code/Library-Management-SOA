@@ -16,7 +16,7 @@ import {
   RenewalRequestStatus,
   ReservationStatus,
 } from '../../common/enums/circulation.enum.js';
-import { ReaderClientService } from '../../integration/reader-client.service.js';
+import { ReaderClientService, type ReaderProfile } from '../../integration/reader-client.service.js';
 import { Fine } from '../fines/entities/fine.entity.js';
 import { LoanDetail } from '../loans/entities/loan-detail.entity.js';
 import { Loan } from '../loans/entities/loan.entity.js';
@@ -44,7 +44,7 @@ export class RenewalsService {
     private readonly readerClient: ReaderClientService,
   ) {}
 
-  async createRenewalRequest(dto: CreateRenewalDto, authHeader?: string) {
+  async createRenewalRequest(dto: CreateRenewalDto, authHeader?: string, verifiedReader?: ReaderProfile) {
     // 1. Kiểm tra chi tiết khoản mượn và khoản mượn tương ứng
     const detail = await this.loanDetailRepo.findOne({
       where: { id: String(dto.loanDetailId) },
@@ -70,6 +70,7 @@ export class RenewalsService {
     await this.readerClient.validateReaderForBorrowing(
       dto.readerId,
       authHeader,
+      verifiedReader,
     );
 
     // 4. Không cho phép gia hạn sách đã trả hoặc đã báo mất

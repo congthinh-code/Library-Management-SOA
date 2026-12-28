@@ -4,6 +4,12 @@ import * as bcrypt from 'bcrypt';
 import { UsersService } from '../users/users.service';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { LoginDto } from './login.dto';
+import { RegisterDto } from './register.dto';
+import {
+  BadRequestException,
+  ConflictException,
+  ServiceUnavailableException
+} from '@nestjs/common';
 
 @Injectable()
 export class AuthService {
@@ -12,6 +18,76 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly auditLogs: AuditLogsService,
   ) {}
+
+  async register(dto: RegisterDto) {
+    if (Buffer.byteLength(dto.password, 'utf8') > 72) {
+      throw new BadRequestException('Mật khẩu vượt quá độ dài cho phép.');
+    }
+
+    const username = dto.username.trim();
+    const email = dto.email.trim().toLowerCase();
+
+    const userId = await this.usersService.registerReader(
+      username,
+      dto.password,
+      email,
+    );
+
+    // Token nội bộ chỉ dùng để tạo hồ sơ đăng ký.
+    const token = await this.jwtService.signAsync({
+      sub: String(userId),
+      username,
+      roles: ['READER_REGISTRATION'],
+    }, { expiresIn: '2m' });
+
+    const baseUrl = (
+      process.env.READER_SERVICE_URL ||
+      'http://reader-service:3003/api/v1'
+    ).replace(/\/+$/, '');
+
+    let response: Response;
+
+    try {
+      response = await fetch(`${baseUrl}/readers/register`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        signal: AbortSignal.timeout(6000),
+        redirect: 'error',
+        body: JSON.stringify({
+          fullName: dto.fullName.trim(),
+          email,
+          phone: dto.phone,
+          readerType: dto.readerType,
+        }),
+      });
+    } catch {
+      throw new ServiceUnavailableException(
+        'Chưa hoàn tất hồ sơ độc giả. Hãy đăng ký lại với cùng thông tin.'
+      );
+    }
+
+    if (!response.ok) {
+      throw new ServiceUnavailableException(
+        'Chưa hoàn tất hồ sơ độc giả. Hãy đăng ký lại với cùng thông tin.'
+      );
+    }
+
+    const result = await response.json() as { created?: boolean };
+
+    if (!result.created) {
+      throw new ConflictException(
+        'Tài khoản đã có hồ sơ độc giả. Vui lòng đăng nhập.'
+      );
+    }
+
+    return {
+      message: 'Đăng ký thành công! Vui lòng đăng nhập.',
+      data: { username },
+    };
+  }
 
   async login(dto: LoginDto, requestId?: string) {
     const user = await this.usersService.findByUsername(dto.username);

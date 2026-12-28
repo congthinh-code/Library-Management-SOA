@@ -17,10 +17,11 @@ import { AuthService } from '../core/athu';
         <a routerLink="/reader" routerLinkActive="active" *ngIf="auth.coVaiTro('READER')">Trang độc giả</a>
         <a routerLink="/tai-khoan" routerLinkActive="active" *ngIf="auth.coVaiTro('ADMIN','STAFF')">Quản lý tài khoản</a>
         <a routerLink="/doc-gia" routerLinkActive="active" *ngIf="auth.coVaiTro('ADMIN','STAFF')">Quản lý độc giả</a>
-        <a routerLink="/books" routerLinkActive="active">Quản lý sách</a>
-        <a routerLink="/categories" routerLinkActive="active">Danh mục sách</a>
-        <a routerLink="/authors" routerLinkActive="active">Tác giả</a>
-        <a routerLink="/book-copies" routerLinkActive="active">Bản sao sách</a>
+        <a routerLink="/tra-cuu-sach" routerLinkActive="active" *ngIf="auth.coVaiTro('READER')">Tra cứu sách</a>
+        <a routerLink="/books" routerLinkActive="active" *ngIf="auth.coVaiTro('ADMIN','STAFF')">Quản lý sách</a>
+        <a routerLink="/categories" routerLinkActive="active" *ngIf="auth.coVaiTro('ADMIN','STAFF')">Danh mục sách</a>
+        <a routerLink="/authors" routerLinkActive="active" *ngIf="auth.coVaiTro('ADMIN','STAFF')">Tác giả</a>
+        <a routerLink="/book-copies" routerLinkActive="active" *ngIf="auth.coVaiTro('ADMIN','STAFF')">Bản sao sách</a>
         <a
           routerLink="/circulation/loans"
           routerLinkActive="active"
@@ -63,7 +64,12 @@ import { AuthService } from '../core/athu';
         >
           Quản lý khoản phạt
         </a>
-        <a routerLink="/reports" routerLinkActive="active">Báo cáo thống kê</a>
+        <a routerLink="/reports" routerLinkActive="active" *ngIf="auth.coVaiTro('ADMIN','STAFF')">Báo cáo thống kê</a>
+        <a routerLink="/sach-dang-muon" routerLinkActive="active" *ngIf="auth.coVaiTro('READER')">Sách đang mượn & lịch sử</a>
+        <a routerLink="/gia-han-cua-toi" routerLinkActive="active" *ngIf="auth.coVaiTro('READER')">Yêu cầu gia hạn</a>
+        <a routerLink="/dat-truoc-cua-toi" routerLinkActive="active" *ngIf="auth.coVaiTro('READER')">Đặt trước sách</a>
+        <a routerLink="/vi-pham-cua-toi" routerLinkActive="active" *ngIf="auth.coVaiTro('READER')">Vi phạm của tôi</a>
+        <a routerLink="/khoan-phat-cua-toi" routerLinkActive="active" *ngIf="auth.coVaiTro('READER')">Khoản phạt của tôi</a>
         <a routerLink="/ho-so" routerLinkActive="active" *ngIf="auth.coVaiTro('READER')">Hồ sơ của tôi</a>
       </nav>
       <button class="logout" (click)="thoat()">Đăng xuất</button>
