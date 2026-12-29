@@ -2,6 +2,9 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { timeout, finalize, Subscription } from 'rxjs';
+import { BookCopyService } from '../../../core/services/book-copy.service';
+import { BookCopyItem } from '../../../core/models/catalog.model';
 
 import { CirculationService } from '../../../core/services/circulation.service';
 import {
@@ -36,9 +39,16 @@ export class ReservationList implements OnInit {
 
   selectedReservation = signal<Reservation | null>(null);
   cancelNotes = '';
+  copies = signal<BookCopyItem[]>([]);
+  copiesLoading = signal(false);
+  copyError = signal('');
+  selectedCopyId = '';
+  private detailRequest?: Subscription;
+  private copyRequest?: Subscription;
 
   constructor(
     private readonly circulationService: CirculationService,
+    private readonly bookCopyService: BookCopyService,
   ) {}
 
   ngOnInit(): void {
@@ -113,15 +123,23 @@ export class ReservationList implements OnInit {
   }
 
   moChiTiet(item: Reservation): void {
+    if (this.processing()) return;
+    this.detailRequest?.unsubscribe();
+    this.copyRequest?.unsubscribe();
     this.selectedReservation.set(item);
     this.cancelNotes = '';
+    this.copies.set([]);
+    this.selectedCopyId = '';
+    this.copyError.set('');
+    this.copiesLoading.set(false);
     this.error.set('');
     this.detailLoading.set(true);
 
-    this.circulationService.findOneReservation(item.id).subscribe({
+    this.detailRequest = this.circulationService.findOneReservation(item.id).pipe(timeout({ first: 12000 })).subscribe({
       next: (res) => {
         this.selectedReservation.set(res.data);
         this.detailLoading.set(false);
+        if (this.coTheHuy(res.data.status)) this.taiBanSao(res.data);
       },
       error: (err) => {
         this.error.set(this.layThongBaoLoi(
@@ -134,13 +152,65 @@ export class ReservationList implements OnInit {
   }
 
   dongChiTiet(): void {
+    if (this.processing()) return;
+    this.detailRequest?.unsubscribe();
+    this.copyRequest?.unsubscribe();
     this.selectedReservation.set(null);
+    this.copies.set([]);
+    this.selectedCopyId = '';
+    this.copiesLoading.set(false);
     this.cancelNotes = '';
     this.detailLoading.set(false);
   }
 
   coTheHuy(status: ReservationStatus): boolean {
     return status === 'PENDING' || status === 'READY_FOR_PICKUP';
+  }
+
+  private taiBanSao(item: Reservation): void {
+    this.copyRequest?.unsubscribe();
+    this.copiesLoading.set(true);
+    this.copyError.set('');
+    this.copyRequest = this.bookCopyService.findByBook(item.bookId)
+      .pipe(timeout({ first: 12000 }), finalize(() => this.copiesLoading.set(false)))
+      .subscribe({
+        next: res => {
+          const copies = (res.data ?? []).filter(c =>
+            item.status === 'READY_FOR_PICKUP'
+              ? String(c.id) === String(item.bookCopyId) && (c.status === 'AVAILABLE' || String(c.status) === 'RESERVED')
+              : c.status === 'AVAILABLE'
+          );
+          this.copies.set(copies);
+          this.selectedCopyId = copies.length === 1 ? String(copies[0].id) : '';
+        },
+        error: err => this.copyError.set(this.layThongBaoLoi(err, 'Không tải được bản sao. Vui lòng mở lại chi tiết.')),
+      });
+  }
+
+  xacNhanGiao(): void {
+    const item = this.selectedReservation();
+    if (!item || !this.coTheHuy(item.status) || this.processing() || this.detailLoading() ||
+      this.copiesLoading() || !this.copies().some(c => String(c.id) === this.selectedCopyId)) return;
+    if (!window.confirm('Xác nhận đã giao bản sao sách cho độc giả và tạo phiếu mượn?')) return;
+    this.processing.set(true);
+    this.error.set('');
+    this.success.set('');
+    this.circulationService.fulfillBorrowRequest(item.id, this.selectedCopyId)
+      .pipe(timeout({ first: 15000 })).subscribe({
+        next: res => {
+          this.processing.set(false);
+          this.success.set('Đã giao sách và tạo phiếu mượn ' + (res.data?.loanCode ?? '') + '.');
+          this.dongChiTiet();
+          this.taiDanhSach();
+        },
+        error: err => {
+          this.processing.set(false);
+          this.error.set(this.layThongBaoLoi(err, 'Chưa xác nhận được giao sách. Kiểm tra lại danh sách trước khi thử lại.'));
+          this.selectedCopyId = '';
+          this.copies.set([]);
+          this.copyError.set('Đóng rồi mở lại chi tiết để kiểm tra trạng thái mới nhất.');
+        },
+      });
   }
 
   huyDatTruoc(): void {

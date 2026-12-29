@@ -1,17 +1,24 @@
-import { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
+import {
+  HttpInterceptorFn,
+  HttpErrorResponse
+} from '@angular/common/http';
+
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
-
 import { AuthService } from '../athu';
 
 export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
+
+  // Không gắn token cũ vào API đăng nhập.
+  if (req.url.split('?')[0].endsWith('/auth/login')) {
+    return next(req);
+  }
+
   const authService = inject(AuthService);
   const router = inject(Router);
-
   const token = authService.layToken();
 
-  // Tự động đính kèm JWT vào request
   const authReq = token
     ? req.clone({
         setHeaders: {
@@ -23,18 +30,25 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
   return next(authReq).pipe(
     catchError((error: HttpErrorResponse) => {
 
-      // Không chuyển hướng khi đăng nhập sai tài khoản hoặc mật khẩu
-      const isLoginRequest = req.url.includes('/auth/login');
+      const currentToken = authService.layToken();
 
-      if (error.status === 401 && !isLoginRequest) {
-        // Token hết hạn hoặc không hợp lệ
-        authService.xoaPhien();
-        router.navigateByUrl('/login');
+      // Request cũ không được làm đăng xuất phiên mới.
+      if (currentToken && currentToken !== token) {
+        return throwError(() => error);
       }
 
-      if (error.status === 403) {
-        // Đã đăng nhập nhưng không đủ quyền
-        router.navigateByUrl('/khong-co-quyen');
+      if (error.status === 401) {
+        authService.xoaPhien();
+
+        if (router.url !== '/login') {
+          void router.navigateByUrl('/login');
+        }
+
+      } else if (error.status === 403) {
+
+        if (router.url !== '/khong-co-quyen') {
+          void router.navigateByUrl('/khong-co-quyen');
+        }
       }
 
       return throwError(() => error);

@@ -1,0 +1,9 @@
+button { cursor: pointer; }
+.status { display:inline-block; border-radius:20px; background:#edf3f9; color:#17365d; padding:5px 10px; font-size:12px; font-weight:650; white-space:nowrap; }
+.status[data-status="APPROVED"], .status[data-status="RETURNED"], .status[data-status="PAID"], .status[data-status="READY_FOR_PICKUP"], .status[data-status="RESOLVED"], .status[data-status="FULFILLED"] { background:#e8f6ef; color:#168052; }
+.status[data-status="OVERDUE"], .status[data-status="REJECTED"], .status[data-status="LOST"], .status[data-status="UNPAID"], .status[data-status="OPEN"] { background:#fff0ef; color:#b91c1c; }
+.status[data-status="PENDING"], .status[data-status="PARTIALLY_PAID"] { background:#fff5dc; color:#925c0c; }
+.success { background:#e8f6ef; color:#168052; padding:12px; border-radius:8px; }
+.modal { box-sizing:border-box; max-height:90vh; overflow:auto; }
+td .muted { font-size:12px; margin-top:4px; }
+.field textarea { resize:vertical; }

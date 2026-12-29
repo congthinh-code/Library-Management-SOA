@@ -19,6 +19,8 @@ import { FineList } from './features/circulation/fine-list/fine-list';
 import { ReportDashboard } from './features/reports/report-dashboard/report-dashboard';
 
 import { TongQuan } from './pages/tongquan';
+import { HoatDongDocGia } from './pages/hoatdongdocgia';
+import { TraCuuSach } from './pages/tracuusach';
 import { TaiKhoanPage } from './pages/taikhoan';
 import { DocGia } from './pages/docgia';
 import { Khung } from './pages/khung';
@@ -37,11 +39,12 @@ export const routes: Routes = [
     component: LoginComponent,
     canActivate: [daDangNhapGuard]
   },
-  // Tạm mở Catalog dùng chung layout Khung (ngoài authGuard) để kiểm thử trước khi nối Auth Service.
-  // TODO: Khi Auth hoàn thiện, chuyển các children này vào block Khung có authGuard và gắn roleGuard(['ADMIN', 'STAFF']).
+  // Các trang quản lý Catalog và Reporting chỉ dành cho ADMIN/STAFF.
   {
     path: 'books',
     component: Khung,
+    canActivate: [roleGuard],
+    data: { roles: ['ADMIN', 'STAFF'] },
     children: [
       { path: '', component: BookList },
       { path: 'new', component: BookForm },
@@ -52,21 +55,29 @@ export const routes: Routes = [
   {
     path: 'categories',
     component: Khung,
+    canActivate: [roleGuard],
+    data: { roles: ['ADMIN', 'STAFF'] },
     children: [{ path: '', component: CategoryList }]
   },
   {
     path: 'authors',
     component: Khung,
+    canActivate: [roleGuard],
+    data: { roles: ['ADMIN', 'STAFF'] },
     children: [{ path: '', component: AuthorList }]
   },
   {
     path: 'book-copies',
     component: Khung,
+    canActivate: [roleGuard],
+    data: { roles: ['ADMIN', 'STAFF'] },
     children: [{ path: '', component: BookCopyList }]
   },
   {
     path: 'reports',
     component: Khung,
+    canActivate: [roleGuard],
+    data: { roles: ['ADMIN', 'STAFF'] },
     children: [{ path: '', component: ReportDashboard }]
   },
   {
@@ -93,6 +104,12 @@ export const routes: Routes = [
       {
         path: 'reader',
         component: TongQuan,
+        canActivate: [roleGuard],
+        data: { roles: ['READER'] }
+      },
+      {
+        path: 'tra-cuu-sach',
+        component: TraCuuSach,
         canActivate: [roleGuard],
         data: { roles: ['READER'] }
       },
@@ -161,6 +178,36 @@ export const routes: Routes = [
         component: FineList,
         canActivate: [roleGuard],
         data: { roles: ['ADMIN', 'STAFF'] }
+      },
+      {
+        path: 'sach-dang-muon',
+        component: HoatDongDocGia,
+        canActivate: [roleGuard],
+        data: { roles: ['READER'], view: 'loans' }
+      },
+      {
+        path: 'gia-han-cua-toi',
+        component: HoatDongDocGia,
+        canActivate: [roleGuard],
+        data: { roles: ['READER'], view: 'renewals' }
+      },
+      {
+        path: 'dat-truoc-cua-toi',
+        component: HoatDongDocGia,
+        canActivate: [roleGuard],
+        data: { roles: ['READER'], view: 'reservations' }
+      },
+      {
+        path: 'vi-pham-cua-toi',
+        component: HoatDongDocGia,
+        canActivate: [roleGuard],
+        data: { roles: ['READER'], view: 'violations' }
+      },
+      {
+        path: 'khoan-phat-cua-toi',
+        component: HoatDongDocGia,
+        canActivate: [roleGuard],
+        data: { roles: ['READER'], view: 'fines' }
       },
       {
         path: 'ho-so',

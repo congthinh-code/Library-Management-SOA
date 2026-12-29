@@ -15,7 +15,7 @@ import {
   ReservationStatus,
 } from '../../common/enums/circulation.enum.js';
 import { CatalogClientService } from '../../integration/catalog-client.service.js';
-import { ReaderClientService } from '../../integration/reader-client.service.js';
+import { ReaderClientService, type ReaderProfile } from '../../integration/reader-client.service.js';
 import { Fine } from '../fines/entities/fine.entity.js';
 import { LoanDetail } from '../loans/entities/loan-detail.entity.js';
 import { CancelReservationDto } from './dto/cancel-reservation.dto.js';
@@ -39,13 +39,17 @@ export class ReservationsService {
     private readonly catalogClient: CatalogClientService,
   ) {}
 
-  async createReservation(dto: CreateReservationDto, authHeader?: string) {
+  async createReservation(
+    dto: CreateReservationDto, authHeader?: string, verifiedReader?: ReaderProfile,
+    mode: 'RESERVATION' | 'BORROW_REQUEST' = 'RESERVATION',
+  ) {
     const targetBookId = String(dto.bookId);
 
     // 1. Xác thực độc giả qua Reader Service (tồn tại & thẻ ACTIVE)
     await this.readerClient.validateReaderForBorrowing(
       dto.readerId,
       authHeader,
+      verifiedReader,
     );
 
     // 2. Kiểm tra độc giả không có khoản phạt chưa thanh toán
@@ -73,7 +77,11 @@ export class ReservationsService {
       );
     }
 
-    if (bookInfo.availableCopies > 0) {
+    if (mode === 'BORROW_REQUEST' && bookInfo.availableCopies <= 0) {
+      throw new ConflictException('Sách vừa hết bản sao sẵn sàng. Vui lòng đặt trước hoặc làm mới.');
+    }
+
+    if (mode === 'RESERVATION' && bookInfo.availableCopies > 0) {
       throw new ConflictException(
         `Đầu sách (ID: ${targetBookId}) hiện đang có ${bookInfo.availableCopies} bản sao khả dụng (AVAILABLE). Độc giả có thể mượn trực tiếp thay vì đặt trước.`,
       );
@@ -92,7 +100,7 @@ export class ReservationsService {
 
     if (currentlyBorrowingSameBook > 0) {
       throw new ConflictException(
-        `Độc giả (ID: ${dto.readerId}) hiện đang mượn một bản sao của đầu sách (ID: ${targetBookId}), không thể đặt trước trùng.`,
+        'Bạn đang mượn đầu sách này. Vui lòng trả sách trước khi đăng ký mượn lại.'
       );
     }
 
@@ -170,7 +178,9 @@ export class ReservationsService {
       await queryRunner.commitTransaction();
 
       return {
-        message: 'Tạo yêu cầu đặt trước sách thành công.',
+        message: mode === 'BORROW_REQUEST'
+          ? 'Đã đăng ký mượn sách. Vui lòng đến thư viện để thủ thư xác nhận khi giao sách.'
+          : 'Tạo yêu cầu đặt trước sách thành công.',
         data: {
           ...saved,
           bookTitle: bookInfo.title ?? null,
@@ -330,7 +340,16 @@ export class ReservationsService {
           : dto.notes;
       }
 
-      const saved = await queryRunner.manager.save(Reservation, reservation);
+      // Không ghi đè trạng thái nếu thủ thư vừa xác nhận giao sách.
+      const changed = await queryRunner.manager.update(Reservation,
+        { id: reservation.id, status: previousStatus },
+        { status: reservation.status, cancelledAt: reservation.cancelledAt,
+          bookCopyId: null, notes: reservation.notes },
+      );
+      if (changed.affected !== 1) {
+        throw new ConflictException('Yêu cầu đã thay đổi. Vui lòng làm mới.');
+      }
+      const saved = reservation;
 
       // Nếu yêu cầu đang ở READY_FOR_PICKUP và đã giữ 1 bản sao cụ thể, trả bản sao đó về AVAILABLE
       // (hoặc chuyển cho người kế tiếp trong hàng đợi nếu nhóm bổ sung luồng tự động điều phối)

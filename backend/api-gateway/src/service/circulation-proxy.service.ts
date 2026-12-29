@@ -11,7 +11,7 @@ import type { Request, Response } from 'express';
 import { AxiosError, type AxiosRequestConfig } from 'axios';
 import { firstValueFrom } from 'rxjs';
 
-const ALLOWED_RESOURCES = new Set(['loans', 'returns', 'renewals', 'reservations', 'violations', 'fines']);
+const ALLOWED_RESOURCES = new Set(['loans', 'returns', 'renewals', 'reservations', 'violations', 'fines', 'reader-portal']);
 const HOP_BY_HOP_HEADERS = new Set([
   'connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization',
   'te', 'trailers', 'transfer-encoding', 'upgrade', 'host', 'content-length', 'content-encoding',

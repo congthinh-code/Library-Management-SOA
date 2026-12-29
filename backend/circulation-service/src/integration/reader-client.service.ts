@@ -1,5 +1,7 @@
 import {
   BadRequestException,
+  ForbiddenException,
+  UnauthorizedException,
   Injectable,
   Logger,
   NotFoundException,
@@ -33,6 +35,42 @@ export class ReaderClientService {
       this.configService.get<string>('READER_SERVICE_URL') ||
       'http://reader-service:3003/api/v1'
     ).replace(/\/+$/, '');
+  }
+
+  // /me được Reader Service xác thực JWT và kiểm tra vai trò READER.
+  async getCurrentReader(authHeader?: string): Promise<ReaderProfile> {
+    if (!authHeader?.startsWith('Bearer ')) {
+      throw new UnauthorizedException('Vui lòng đăng nhập.');
+    }
+    try {
+      const response = await firstValueFrom(
+        this.httpService.get(`${this.baseUrl}/readers/me`, {
+          timeout: 5000,
+          headers: { Authorization: authHeader },
+        }),
+      );
+      const raw = response.data?.data ?? response.data;
+      const id = Number(raw?.readerId ?? raw?.id);
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        throw new NotFoundException('Không tìm thấy hồ sơ độc giả.');
+      }
+      return {
+        id,
+        readerCode: raw.readerCode,
+        fullName: raw.fullName ?? '',
+        email: raw.email,
+        phone: raw.phone,
+        readerType: raw.readerType,
+        cardStatus: raw.cardStatus ?? 'UNKNOWN',
+      };
+    } catch (error) {
+      if (error instanceof NotFoundException) throw error;
+      const code = (error as AxiosError).response?.status;
+      if (code === 401) throw new UnauthorizedException('Phiên đăng nhập không hợp lệ.');
+      if (code === 403) throw new ForbiddenException('Chỉ độc giả được truy cập chức năng này.');
+      if (code === 404) throw new NotFoundException('Tài khoản chưa có hồ sơ độc giả.');
+      throw new ServiceUnavailableException('Không kết nối được Reader Service.');
+    }
   }
 
   async getReaderById(
@@ -87,8 +125,13 @@ export class ReaderClientService {
   async validateReaderForBorrowing(
     readerId: number,
     authHeader?: string,
+    verifiedReader?: ReaderProfile,
   ): Promise<ReaderProfile> {
-    const reader = await this.getReaderById(readerId, authHeader);
+    // verifiedReader chỉ được truyền nội bộ sau khi /readers/me xác thực JWT.
+    const reader = verifiedReader ?? await this.getReaderById(readerId, authHeader);
+    if (reader.id !== Number(readerId)) {
+      throw new ForbiddenException('Không được thao tác với độc giả khác.');
+    }
 
     if (reader.cardStatus !== 'ACTIVE') {
       throw new BadRequestException(

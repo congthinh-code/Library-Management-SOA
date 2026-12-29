@@ -206,6 +206,13 @@ export class CirculationService {
     );
   }
 
+  fulfillBorrowRequest(id: string, bookCopyId: string): Observable<LoanDetailResponse> {
+    return this.http.post<LoanDetailResponse>(
+      `${this.apiUrl}/reader-portal/borrow-requests/${encodeURIComponent(id)}/fulfill`,
+      { bookCopyId: String(bookCopyId) },
+    );
+  }
+
   // Hủy phiếu đặt trước
   cancelReservation(
     id: string,

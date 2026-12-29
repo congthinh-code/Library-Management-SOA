@@ -6,17 +6,17 @@
         NGHIỆP VỤ <span>/</span> MƯỢN TRẢ SÁCH
       </div>
 
-      <h1>Quản lý đặt trước sách</h1>
+      <h1>Quản lý đăng ký mượn và đặt trước</h1>
 
       <p class="sub">
-        Theo dõi danh sách độc giả đặt trước sách và tình trạng xử lý phiếu.
+        Theo dõi yêu cầu và xác nhận giao sách trực tiếp cho độc giả.
       </p>
     </div>
   </header>
 
   <section class="panel">
     <div class="panel-top">
-      <h2>Danh sách phiếu đặt trước</h2>
+      <h2>Danh sách yêu cầu</h2>
       <span class="count">{{ total() }} phiếu</span>
     </div>
 
@@ -98,7 +98,7 @@
           } @else {
             @for (item of reservations(); track item.id) {
               <tr>
-                <td class="code">{{ item.reservationCode }}</td>
+                <td class="code">{{ item.reservationCode }}<div class="muted">{{ item.notes?.startsWith('Đăng ký mượn trực tuyến') ? 'Đăng ký mượn' : 'Đặt trước' }}</div></td>
 
                 <td>{{ item.readerId }}</td>
 
@@ -257,6 +257,20 @@
 
             @if (coTheHuy(item.status)) {
               <div class="form-group">
+                <label for="borrowCopy">Bản sao giao cho độc giả</label>
+                @if (copiesLoading()) { <p>Đang tải bản sao...</p> }
+                @else if (copyError()) { <p class="alert err">{{ copyError() }}</p> }
+                @else if (!copies().length) { <p>Chưa có bản sao phù hợp để giao.</p> }
+                @else {
+                  <select id="borrowCopy" [(ngModel)]="selectedCopyId" [disabled]="processing()">
+                    <option value="">Chọn bản sao</option>
+                    @for (copy of copies(); track copy.id) {
+                      <option [value]="copy.id">{{ copy.copyCode }} ({{ copy.status === 'AVAILABLE' ? 'Sẵn sàng' : 'Đã giữ' }})</option>
+                    }
+                  </select>
+                }
+              </div>
+              <div class="form-group">
                 <label for="cancelNotes">
                   Lý do hủy phiếu (không bắt buộc)
                 </label>
@@ -283,13 +297,16 @@
           </button>
 
           @if (!detailLoading() && coTheHuy(item.status)) {
+            <button type="button" class="btn-primary"
+              [disabled]="processing() || copiesLoading() || !selectedCopyId"
+              (click)="xacNhanGiao()">Xác nhận giao sách</button>
             <button
               type="button"
               class="btn-cancel"
               [disabled]="processing()"
               (click)="huyDatTruoc()"
             >
-              {{ processing() ? 'Đang hủy...' : 'Hủy đặt trước' }}
+              {{ processing() ? 'Đang xử lý...' : 'Hủy yêu cầu' }}
             </button>
           }
         </div>

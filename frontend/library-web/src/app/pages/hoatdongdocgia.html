@@ -1,0 +1,112 @@
+<div class="page">
+  <header class="page-head">
+    <div><div class="crumb">ĐỘC GIẢ / HOẠT ĐỘNG</div><h1>{{ view === 'reservations' ? 'Đăng ký mượn và đặt trước' : title }}</h1></div>
+    @if (view === 'reservations') { <a class="btn-primary" routerLink="/tra-cuu-sach">Tra cứu và đăng ký mượn</a> }
+    @if (view === 'loans') { <a class="btn-secondary" routerLink="/gia-han-cua-toi">Theo dõi yêu cầu gia hạn</a> }
+  </header>
+  <section class="panel">
+    <div class="panel-top"><h2>Danh sách</h2><span class="count">{{ total() }} kết quả</span></div>
+    <div class="tools">
+      @if (view === 'loans') {
+        <select aria-label="Lọc trạng thái sách mượn" [(ngModel)]="filter" (ngModelChange)="changeFilter()">
+          <option value="">Tất cả sách đã mượn</option>
+          <option value="BORROWED">Đang mượn</option>
+          <option value="OVERDUE">Quá hạn (đã cập nhật)</option>
+          <option value="RETURNED">Đã trả</option>
+          <option value="LOST">Mất sách</option>
+        </select>
+      }
+      <button class="btn-secondary" (click)="load()" [disabled]="loading() || busy()">Làm mới</button>
+    </div>
+    @if (message()) { <p class="success" role="status">{{ message() }}</p> }
+    @if (loading()) { <p class="state">Đang tải dữ liệu...</p> }
+    @else if (error()) { <p class="alert err" role="alert">{{ error() }}</p> }
+    @else if (!total()) { <p class="state">Chưa có dữ liệu.</p> }
+    @else {
+      <div class="table-wrap">
+      @switch (view) {
+        @case ('loans') {
+          <table>
+            <thead><tr><th>PHIẾU MƯỢN / SÁCH</th><th>BẢN SAO</th><th>NGÀY MƯỢN</th><th>HẠN TRẢ</th><th>NGÀY TRẢ</th><th>TRẠNG THÁI</th><th>THAO TÁC</th></tr></thead>
+            <tbody>
+              @for (loan of loans(); track loan.id) {
+                @for (d of loan.details; track d.id) {
+                  <tr><td><strong class="title-link">{{ bookName(d.bookId) }}</strong><div class="muted">{{ loan.loanCode }}</div></td>
+                  <td>{{ copyCode(d.bookCopyId) }}</td><td>{{ loan.borrowDate | date:'dd/MM/yyyy' }}</td>
+                  <td>{{ d.dueDate | date:'dd/MM/yyyy' }}</td><td>{{ d.returnDate ? (d.returnDate | date:'dd/MM/yyyy') : '—' }}</td>
+                  <td><span class="status" [attr.data-status]="detailStatus(d)">{{ label(detailStatus(d)) }}</span></td>
+                  <td>@if (canRenew(d)) { <button class="btn-sm btn-info" (click)="openRenew(d)">Gia hạn</button> } @else { — }</td></tr>
+                }
+              }
+            </tbody>
+          </table>
+        }
+        @case ('renewals') {
+          <table>
+            <thead><tr><th>SÁCH / PHIẾU</th><th>NGÀY GỬI</th><th>HẠN CŨ</th><th>HẠN YÊU CẦU</th><th>HẠN ĐƯỢC DUYỆT</th><th>TRẠNG THÁI</th><th>GHI CHÚ</th></tr></thead>
+            <tbody>@for (r of renewals(); track r.id) {
+              <tr><td><strong>{{ bookName(r.loanDetail?.bookId) }}</strong><div class="muted">{{ r.loanDetail?.loan?.loanCode || '#' + r.loanDetailId }}</div></td><td>{{ r.createdAt | date:'dd/MM/yyyy' }}</td>
+              <td>{{ r.previousDueDate | date:'dd/MM/yyyy' }}</td><td>{{ r.requestedDueDate | date:'dd/MM/yyyy' }}</td><td>{{ r.approvedDueDate ? (r.approvedDueDate | date:'dd/MM/yyyy') : '—' }}</td><td><span class="status" [attr.data-status]="r.status">{{ label(r.status) }}</span></td><td>{{ r.rejectReason || r.reason || '—' }}</td></tr>
+            }</tbody>
+          </table>
+        }
+        @case ('reservations') {
+          <table>
+            <thead><tr><th>MÃ YÊU CẦU / LOẠI</th><th>SÁCH</th><th>NGÀY ĐẶT</th><th>HẠN NHẬN</th><th>TRẠNG THÁI</th><th>THAO TÁC</th></tr></thead>
+            <tbody>@for (r of reservations(); track r.id) {
+              <tr><td>{{ r.reservationCode }}<div class="muted">{{ r.notes?.startsWith('Đăng ký mượn trực tuyến') ? 'Đăng ký mượn' : 'Đặt trước' }}</div></td><td><strong>{{ bookName(r.bookId) }}</strong></td><td>{{ r.reservedAt | date:'dd/MM/yyyy HH:mm' }}</td><td>{{ r.expiresAt ? (r.expiresAt | date:'dd/MM/yyyy HH:mm') : '—' }}</td><td><span class="status" [attr.data-status]="r.status">{{ label(r.status) }}</span></td>
+              <td>@if (r.status === 'PENDING' || r.status === 'READY_FOR_PICKUP') { <button class="btn-sm btn-del" (click)="confirmCancel(r)">Hủy yêu cầu</button> } @else { — }</td></tr>
+            }</tbody>
+          </table>
+        }
+        @case ('violations') {
+          <table>
+            <thead><tr><th>MÃ VI PHẠM</th><th>LOẠI</th><th>NỘI DUNG</th><th>NGÀY GHI NHẬN</th><th>TRẠNG THÁI</th><th>KHOẢN PHẠT</th></tr></thead>
+            <tbody>@for (v of violations(); track v.id) {
+              <tr><td>{{ v.violationCode }}</td><td>{{ label(v.violationType) }}</td><td>{{ v.description }}</td><td>{{ v.recordedAt | date:'dd/MM/yyyy' }}</td><td><span class="status" [attr.data-status]="v.status">{{ label(v.status) }}</span></td><td>{{ v.fine?.amount != null ? (v.fine?.amount | number:'1.0-0') + ' đ' : '—' }}</td></tr>
+            }</tbody>
+          </table>
+        }
+        @case ('fines') {
+          <table>
+            <thead><tr><th>MÃ PHẠT</th><th>VI PHẠM</th><th>SỐ TIỀN</th><th>ĐÃ NỘP</th><th>CÒN PHẢI NỘP</th><th>TRẠNG THÁI</th></tr></thead>
+            <tbody>@for (f of fines(); track f.id) {
+              <tr><td>{{ f.fineCode }}</td><td>{{ f.violation?.violationCode || '—' }}</td><td>{{ f.amount | number:'1.0-0' }} đ</td><td>{{ f.paidAmount | number:'1.0-0' }} đ</td><td><strong>{{ (f.status === 'WAIVED' ? 0 : f.remainingAmount) | number:'1.0-0' }} đ</strong></td><td><span class="status" [attr.data-status]="f.status">{{ label(f.status) }}</span></td></tr>
+            }</tbody>
+          </table>
+        }
+      }
+      </div>
+    }
+    <div class="pager">
+      <span>Trang {{ page() }} / {{ totalPages() }}</span>
+      <div class="pager-btns">
+        <button class="btn-secondary" [disabled]="loading() || page() <= 1" (click)="go(page()-1)">Trang trước</button>
+        <button class="btn-secondary" [disabled]="loading() || page() >= totalPages()" (click)="go(page()+1)">Trang sau</button>
+      </div>
+    </div>
+  </section>
+
+  @if (selected(); as d) {
+    <div class="shade" (click)="closeForm()">
+      <form class="modal" role="dialog" aria-modal="true" aria-labelledby="renew-title" (click)="$event.stopPropagation()" (ngSubmit)="submitRenew()" (keydown.escape)="closeForm()">
+        <div class="modal-head"><h2 id="renew-title">Yêu cầu gia hạn</h2><button type="button" class="btn-close" [disabled]="busy()" (click)="closeForm()" aria-label="Đóng">×</button></div>
+        <strong>{{ bookName(d.bookId) }}</strong><span class="muted">Hạn hiện tại: {{ d.dueDate | date:'dd/MM/yyyy' }}</span>
+        <label class="field">Hạn trả mong muốn <input type="date" name="requestedDate" required [min]="minDate(d)" [(ngModel)]="requestedDate" [disabled]="busy()"></label>
+        <label class="field">Lý do (không bắt buộc)<textarea name="reason" maxlength="500" rows="3" [(ngModel)]="reason" [disabled]="busy()"></textarea></label>
+        @if (formError()) { <p class="alert err" role="alert">{{ formError() }}</p> }
+        <div class="modal-foot"><button type="button" class="btn-secondary" (click)="closeForm()" [disabled]="busy()">Đóng</button><button type="submit" class="btn-primary" [disabled]="busy() || !requestedDate">{{ busy() ? 'Đang gửi...' : 'Gửi yêu cầu' }}</button></div>
+      </form>
+    </div>
+  }
+  @if (cancelTarget(); as r) {
+    <div class="shade" (click)="closeForm()">
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="cancel-title" (click)="$event.stopPropagation()" (keydown.escape)="closeForm()">
+        <div class="modal-head"><h2 id="cancel-title">Hủy yêu cầu</h2></div>
+        <p>Bạn muốn hủy yêu cầu {{ r.reservationCode }}?</p>
+        @if (formError()) { <p class="alert err" role="alert">{{ formError() }}</p> }
+        <div class="modal-foot"><button class="btn-secondary" [disabled]="busy()" (click)="closeForm()">Quay lại</button><button class="btn-primary" [disabled]="busy()" (click)="submitCancel()">{{ busy() ? 'Đang hủy...' : 'Xác nhận hủy' }}</button></div>
+      </section>
+    </div>
+  }
+</div>

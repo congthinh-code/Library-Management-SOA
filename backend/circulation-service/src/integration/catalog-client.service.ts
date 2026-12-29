@@ -100,11 +100,25 @@ export class CatalogClientService {
         };
       }
 
-      // TODO: Nếu Catalog Service GET /books/:id chưa trả kèm mảng copies/bookCopies hoặc availableCopies,
-      // cần bổ sung relation copies trong BooksService.findOne(id) hoặc thêm endpoint GET /books/:id/copies.
-      throw new BadGatewayException(
-        `API GET /books/${bookId} của Catalog Service chưa trả về danh sách bản sao (copies) để kiểm tra tình trạng khả dụng.`,
+      // Catalog hiện tách danh sách bản sao ra endpoint riêng.
+      const copyResponse = await firstValueFrom(
+        this.httpService.get(`${this.baseUrl}/books/${bookId}/copies`, {
+          headers,
+          timeout: 5000,
+        }),
       );
+      const bookCopies = copyResponse.data?.data ?? copyResponse.data;
+      if (!Array.isArray(bookCopies)) {
+        throw new BadGatewayException('Catalog Service không trả về danh sách bản sao hợp lệ.');
+      }
+      return {
+        bookId: String(resolvedBookId),
+        title: raw.title,
+        totalCopies: bookCopies.length,
+        availableCopies: bookCopies.filter(
+          (c) => String(c.status || '').toUpperCase() === 'AVAILABLE',
+        ).length,
+      };
     } catch (error) {
       if (
         error instanceof NotFoundException ||

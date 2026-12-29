@@ -4,6 +4,11 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../core/athu';
 import { TaiKhoan } from '../core/models';
+import { HttpClient } from '@angular/common/http';
+import { AUTH_API_URL } from '../core/cauhinh';
+import { timeout } from 'rxjs';
+
+type RemovalPolicy = { action: 'DELETE' | 'LOCK'; message: string };
 
 @Component({
  standalone: true,
@@ -17,7 +22,7 @@ import { TaiKhoan } from '../core/models';
     <h1>Quản lý tài khoản</h1>
     <p>Quản lý thông tin và quyền truy cập tài khoản hệ thống.</p>
    </div>
-   <button class="btn-primary" (click)="moTao()">
+   <button *ngIf="canManage" class="btn-primary" (click)="moTao()">
     <span>＋</span> Thêm tài khoản
    </button>
   </header>
@@ -47,7 +52,8 @@ import { TaiKhoan } from '../core/models';
     <button class="btn-refresh" (click)="lamMoi()">Làm mới</button>
    </div>
 
-   <p class="msg" *ngIf="loi">{{loi}}</p>
+   <p class="msg" *ngIf="loi && !hien" role="alert">{{loi}}</p>
+   <p class="success-message" *ngIf="notice" role="status">{{notice}}</p>
 
    <div class="table-wrap">
     <table>
@@ -78,7 +84,17 @@ import { TaiKhoan } from '../core/models';
         </span>
        </td>
        <td class="action-col">
-        <button class="btn-edit" (click)="chon(u)">Sửa</button>
+        @if (canManage) {
+          <button class="btn-edit" [disabled]="busy" (click)="chon(u)">Sửa</button>
+          @if (!isSelf(u.userId)) {
+            <button class="btn-remove" [disabled]="busy" (click)="requestRemove(u)">Xóa</button>
+            @if (!u.isActive) {
+              <button class="btn-unlock" [disabled]="busy" (click)="unlock(u)">Mở khóa</button>
+            }
+          }
+        } @else {
+          —
+        }
        </td>
       </tr>
 
@@ -107,37 +123,58 @@ import { TaiKhoan } from '../core/models';
       <h2>{{dangSua ? 'Cập nhật tài khoản' : 'Thêm tài khoản mới'}}</h2>
       <p>{{dangSua ? 'Chỉnh sửa thông tin tài khoản.' : 'Nhập thông tin để tạo tài khoản mới.'}}</p>
      </div>
-     <button type="button" class="btn-close" (click)="hien=false">×</button>
+     <button type="button" class="btn-close" [disabled]="saving" (click)="hien=false; loi=''">×</button>
     </div>
 
     <div class="form-group">
      <label>Tên đăng nhập</label>
-     <input name="username" [(ngModel)]="form.username"
-      placeholder="Nhập tên đăng nhập" required minlength="3">
+     <input name="username" [(ngModel)]="form.username" (ngModelChange)="loi=''"
+      placeholder="Nhập tên đăng nhập" required minlength="3" maxlength="50"
+      autocomplete="username">
     </div>
 
     <div class="form-group">
      <label>Email</label>
-     <input name="email" [(ngModel)]="form.email"
-      type="email" placeholder="example@email.com" required>
+     <input name="email" [(ngModel)]="form.email" (ngModelChange)="loi=''"
+      type="email" placeholder="example@email.com" [required]="!dangSua" maxlength="150"
+      autocomplete="email">
     </div>
 
-    <div class="form-group" *ngIf="!dangSua">
-     <label>Mật khẩu</label>
-     <input name="password" [(ngModel)]="form.password"
-      type="password" placeholder="Nhập mật khẩu" required minlength="8">
-    </div>
+    <ng-container *ngIf="!dangSua">
+     <div class="form-group">
+      <label for="account-password">Mật khẩu</label>
+      <input id="account-password" name="password" [(ngModel)]="form.password" (ngModelChange)="loi=''"
+       type="password" placeholder="Tối thiểu 8 ký tự" required minlength="8"
+       maxlength="100" autocomplete="new-password">
+     </div>
+     <div class="form-group">
+      <label for="account-confirm-password">Xác nhận mật khẩu</label>
+      <input id="account-confirm-password" name="confirmPassword" [(ngModel)]="confirmPassword" (ngModelChange)="loi=''"
+       type="password" placeholder="Nhập lại mật khẩu" required maxlength="100"
+       autocomplete="new-password">
+     </div>
+     <div class="form-group">
+      <label for="account-role">Vai trò</label>
+      <select id="account-role" name="accountRole" [(ngModel)]="newRole" (ngModelChange)="loi=''" required>
+       <option value="" disabled>Chọn vai trò</option>
+       <option value="STAFF">Thủ thư</option>
+       <option value="ADMIN">Quản trị viên</option>
+      </select>
+     </div>
+    </ng-container>
 
     <label *ngIf="dangSua" class="check">
-     <input type="checkbox" name="isActive" [(ngModel)]="form.isActive">
+     <input type="checkbox" name="isActive" [(ngModel)]="form.isActive" (ngModelChange)="loi=''" [disabled]="isSelf(id)">
      <span>Tài khoản đang hoạt động</span>
     </label>
 
-    <p class="msg" *ngIf="loi">{{loi}}</p>
+    <p class="msg form-message" *ngIf="loi" role="alert">{{loi}}</p>
 
     <div class="modal-footer">
-     <button type="button" class="btn-cancel" (click)="hien=false">Hủy</button>
-     <button type="submit" class="btn-primary">Lưu thông tin</button>
+     <button type="button" class="btn-cancel" [disabled]="saving" (click)="hien=false; loi=''">Hủy</button>
+     <button type="submit" class="btn-primary" [disabled]="saving">
+      {{saving ? 'Đang lưu...' : 'Lưu thông tin'}}
+     </button>
     </div>
 
    </form>
@@ -414,6 +451,17 @@ import { TaiKhoan } from '../core/models';
   font-size: 12px;
  }
 
+ .btn-remove, .btn-unlock {
+  border: none; border-radius: 7px; padding: 7px 12px;
+  font-size: 12px; margin-left: 6px; cursor: pointer;
+ }
+ .btn-remove { color: #b42318; background: #fff0ef; }
+ .btn-unlock { color: #168052; background: #e8f6ef; }
+ button:disabled { opacity: .55; cursor: not-allowed; }
+ .success-message {
+  background: #e8f6ef; color: #168052;
+  padding: 12px; border-radius: 8px; margin: 0 0 14px;
+ }
  .btn-edit:hover {
   background: #dce9f4;
  }
@@ -467,6 +515,8 @@ import { TaiKhoan } from '../core/models';
   border-radius: 16px;
   padding: 26px;
   width: min(460px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
   display: grid;
   gap: 17px;
   box-shadow: 0 20px 60px #10243b30;
@@ -519,14 +569,20 @@ import { TaiKhoan } from '../core/models';
   font-weight: 650;
  }
 
- .form-group input {
+ .form-group input,
+ .form-group select {
+  font: inherit;
+  color: inherit;
+  background: #fff;
+  outline: none;
   width: 100%;
   padding: 12px;
   border: 1px solid #dce5ed;
   border-radius: 8px;
  }
 
- .form-group input:focus {
+ .form-group input:focus,
+ .form-group select:focus {
   border-color: #0f9d9a;
   box-shadow: 0 0 0 3px #0f9d9a15;
  }
@@ -563,6 +619,14 @@ import { TaiKhoan } from '../core/models';
   color: #c0392b;
   font-size: 13px;
   margin: 0;
+ }
+
+ .form-message {
+  padding: 11px 13px;
+  border: 1px solid #f0d2d2;
+  background: #fff5f5;
+  border-radius: 8px;
+  line-height: 1.5;
  }
 
  @media (max-width: 650px) {
@@ -602,6 +666,79 @@ export class TaiKhoanPage implements OnInit {
  hien = false;
  dangSua = false;
  id = '';
+ notice = '';
+ busy = false;
+ saving = false;
+ newRole: '' | 'ADMIN' | 'STAFF' = '';
+ confirmPassword = '';
+
+ get canManage(): boolean { return this.auth.coVaiTro('ADMIN'); }
+ isSelf(id: string): boolean {
+  return String(id) === String(this.auth.layNguoiDung()?.userId);
+ }
+
+ private errorText(error: any): string {
+  if (error?.status === 0) return 'Không kết nối được máy chủ. Vui lòng thử lại.';
+  if (error?.status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+  if (error?.status === 403) return 'Bạn không có quyền thực hiện thao tác này.';
+  const raw = error?.error?.message;
+  const messages = Array.isArray(raw) ? raw : typeof raw === 'string' ? [raw] : [];
+  const mapped = messages.filter((m: unknown): m is string => typeof m === 'string').map((m: string) => {
+   const text = m.toLowerCase();
+   if (text.includes('email must be an email') || text.includes('email must be a valid email')) {
+    return 'Email không hợp lệ. Vui lòng nhập đúng định dạng, ví dụ: ten@gmail.com.';
+   }
+   if (text.includes('email') && text.includes('longer than')) return 'Email không được vượt quá 150 ký tự.';
+   if (text.includes('username already exists')) return 'Tên đăng nhập đã tồn tại. Vui lòng chọn tên khác.';
+   if (text.startsWith('username')) return 'Tên đăng nhập không hợp lệ. Vui lòng kiểm tra lại.';
+   if (text.startsWith('password')) return 'Mật khẩu không hợp lệ. Vui lòng kiểm tra độ dài mật khẩu.';
+   if (text.startsWith('roles') || text.includes('one or more roles do not exist')) return 'Vai trò không hợp lệ. Vui lòng chọn lại.';
+   if (text.includes('internal server error')) return 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.';
+   return m;
+  });
+  return [...new Set(mapped)].join(' ') || 'Không thực hiện được thao tác. Vui lòng thử lại.';
+ }
+
+ requestRemove(user: TaiKhoan): void {
+  if (!this.canManage || this.isSelf(user.userId) || this.busy) return;
+  this.loi = ''; this.notice = ''; this.busy = true;
+  const url = `${AUTH_API_URL}/auth/users/${encodeURIComponent(user.userId)}`;
+  this.http.get<RemovalPolicy>(url + '/removal-policy').pipe(timeout({ first: 12000 })).subscribe({
+   next: policy => {
+    const label = policy.action === 'DELETE' ? 'XÓA VĨNH VIỄN' : 'KHÓA TÀI KHOẢN';
+    if (!window.confirm(label + ' ' + user.username + '?\n' + policy.message)) {
+     this.busy = false; this.cdr.detectChanges(); return;
+    }
+    this.http.delete<{ action: string; message: string }>(url, {
+     params: { action: policy.action },
+    }).pipe(timeout({ first: 15000 })).subscribe({
+     next: res => {
+      this.busy = false; this.notice = res.message; this.tai();
+     },
+     error: e => {
+      this.busy = false; this.loi = this.errorText(e); this.cdr.detectChanges();
+     }
+    });
+   },
+   error: e => {
+    this.busy = false; this.loi = this.errorText(e); this.cdr.detectChanges();
+   }
+  });
+ }
+
+ unlock(user: TaiKhoan): void {
+  if (!this.canManage || this.busy || user.isActive || this.isSelf(user.userId)) return;
+  if (!window.confirm('Mở khóa tài khoản ' + user.username + '?')) return;
+  this.loi = ''; this.notice = ''; this.busy = true;
+  this.auth.suaTaiKhoan(user.userId, { isActive: true }).pipe(timeout({ first: 12000 })).subscribe({
+   next: () => {
+    this.busy = false; this.notice = 'Đã mở khóa tài khoản.'; this.tai();
+   },
+   error: e => {
+    this.busy = false; this.loi = this.errorText(e); this.cdr.detectChanges();
+   }
+  });
+ }
 
  form: any = {
   username: '',
@@ -612,7 +749,8 @@ export class TaiKhoanPage implements OnInit {
 
  constructor(
   private auth: AuthService,
-  private cdr: ChangeDetectorRef
+  private cdr: ChangeDetectorRef,
+  private http: HttpClient
  ) {}
 
  ngOnInit() {
@@ -628,7 +766,7 @@ export class TaiKhoanPage implements OnInit {
     this.cdr.detectChanges();
    },
    error: (e) => {
-    this.loi = e?.error?.message || 'Không tải được tài khoản';
+    this.loi = this.errorText(e);
     this.cdr.detectChanges();
    }
   });
@@ -640,9 +778,12 @@ export class TaiKhoanPage implements OnInit {
  }
 
  moTao() {
+  if (!this.canManage) return;
   this.dangSua = false;
   this.id = '';
   this.loi = '';
+  this.newRole = '';
+  this.confirmPassword = '';
   this.form = {
    username: '',
    email: '',
@@ -653,9 +794,12 @@ export class TaiKhoanPage implements OnInit {
  }
 
  chon(u: TaiKhoan) {
+  if (!this.canManage) return;
   this.dangSua = true;
   this.id = u.userId;
   this.loi = '';
+  this.newRole = '';
+  this.confirmPassword = '';
   this.form = {
    username: u.username,
    email: u.email || '',
@@ -665,19 +809,73 @@ export class TaiKhoanPage implements OnInit {
  }
 
  luu() {
+  if (!this.canManage || this.saving) return;
   this.loi = '';
+  this.notice = '';
 
+  const username = String(this.form.username ?? '').trim();
+  const email = String(this.form.email ?? '').trim();
+  this.form.username = username;
+  this.form.email = email;
+
+  if (!/^[a-zA-Z0-9._-]{3,50}$/.test(username)) {
+   this.loi = 'Tên đăng nhập từ 3–50 ký tự, chỉ gồm chữ, số, dấu chấm, gạch dưới hoặc gạch ngang.';
+   return;
+  }
+  if (!email && !this.dangSua) {
+   this.loi = 'Vui lòng nhập email.';
+   return;
+  }
+  if (email && (email.length > 150 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+   this.loi = 'Email không hợp lệ. Vui lòng nhập đúng định dạng, ví dụ: ten@gmail.com.';
+   return;
+  }
+
+  if (!this.dangSua) {
+   if (typeof this.form.password !== 'string' || this.form.password.length < 8 || this.form.password.length > 100) {
+    this.loi = 'Mật khẩu phải từ 8 đến 100 ký tự.';
+    return;
+   }
+   if (this.form.password !== this.confirmPassword) {
+    this.loi = 'Mật khẩu xác nhận không khớp.';
+    return;
+   }
+   if (this.newRole !== 'ADMIN' && this.newRole !== 'STAFF') {
+    this.loi = 'Vui lòng chọn vai trò.';
+    return;
+   }
+  }
+
+  const payload = {
+   username,
+   email,
+   password: this.form.password,
+   isActive: true,
+   roles: [this.newRole],
+  };
+  const updatePayload = {
+   username,
+   ...(email ? { email } : {}),
+   isActive: this.form.isActive,
+  };
   const req = this.dangSua
-   ? this.auth.suaTaiKhoan(this.id, this.form)
-   : this.auth.taoTaiKhoan(this.form);
+   ? this.auth.suaTaiKhoan(this.id, updatePayload)
+   : this.auth.taoTaiKhoan(payload);
 
+  this.saving = true;
   req.subscribe({
    next: () => {
+    this.saving = false;
+    this.form.password = '';
+    this.confirmPassword = '';
     this.hien = false;
+    this.notice = this.dangSua ? 'Đã cập nhật tài khoản.' : 'Đã tạo tài khoản.';
     this.tai();
    },
    error: (e) => {
-    this.loi = e?.error?.message || 'Không lưu được tài khoản';
+    this.saving = false;
+    this.loi = this.errorText(e);
+    this.cdr.detectChanges();
    }
   });
  }

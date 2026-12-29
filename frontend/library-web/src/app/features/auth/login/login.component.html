@@ -19,7 +19,18 @@
     <div class="form-section">
       <div class="form-card">
 
-        <div class="form-heading">
+        @if (registerMode) {
+  <app-reader-register
+    (registered)="finishRegistration($event)"
+    (cancelled)="registerMode = false">
+  </app-reader-register>
+} @else {
+@if (registrationMessage) {
+  <div class="info-message" role="status">
+    {{ registrationMessage }}
+  </div>
+}
+<div class="form-heading">
           <h2>Đăng nhập</h2>
           <p>Vui lòng nhập thông tin tài khoản của bạn.</p>
         </div>
@@ -94,7 +105,16 @@
 
         </form>
 
-        <div class="form-footer">
+        <div style="text-align:center; margin-top:18px;">
+  <button type="button"
+    [disabled]="isLoading"
+    style="border:0;background:none;color:#2563eb;cursor:pointer;font-weight:600"
+    (click)="registerMode = true">
+    Chưa có tài khoản? Đăng ký ngay
+  </button>
+</div>
+}
+<div class="form-footer">
           <span>LIBRARY MANAGEMENT</span>
           <p>© 2026 - Hệ thống quản lý thư viện</p>
         </div>

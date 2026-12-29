@@ -3,6 +3,17 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ReaderService } from '../core/docgia';
 import { DocGiaData } from '../core/models';
+import { AuthService } from '../core/athu';
+import { HttpClient } from '@angular/common/http';
+import { AUTH_API_URL, READER_API_URL } from '../core/cauhinh';
+import { timeout } from 'rxjs';
+
+interface ReaderAccountOption {
+  userId: string;
+  username: string;
+  email: string | null;
+  linkedReaderId: number | null;
+}
 
 @Component({
   standalone: true,
@@ -36,7 +47,7 @@ import { DocGiaData } from '../core/models';
           <p>Quản lý hồ sơ và trạng thái thẻ độc giả trong hệ thống.</p>
         </div>
 
-        <button class="btn-primary" (click)="moTao()">
+        <button *ngIf="canCreateAccount" class="btn-primary" (click)="moTao()">
           ＋ Thêm độc giả
         </button>
       </header>
@@ -146,7 +157,7 @@ import { DocGiaData } from '../core/models';
 
       <!-- MODAL THÊM / SỬA -->
       <div class="shade" *ngIf="hien">
-        <form class="modal" (ngSubmit)="luu()">
+        <form class="modal editor-modal" (ngSubmit)="luu()">
 
           <div class="modal-header">
             <div>
@@ -168,91 +179,106 @@ import { DocGiaData } from '../core/models';
             <button
               type="button"
               class="btn-close"
-              (click)="hien = false"
+              [disabled]="saving"
+              (click)="closeEditor()"
             >
               ×
             </button>
           </div>
 
-          <div class="form-group">
-            <label>Mã độc giả</label>
-            <input
-              name="readerCode"
-              [(ngModel)]="form.readerCode"
-              placeholder="Nhập mã độc giả"
-              required
-            />
-          </div>
+          @if (dangSua && originalUserId !== null) {
+  <p class="linked-account">
+    Tài khoản: <strong>{{ linkedUsername() }}</strong>
+  </p>
+}
 
-          <div class="form-group">
-            <label>Họ và tên</label>
-            <input
-              name="fullName"
-              [(ngModel)]="form.fullName"
-              placeholder="Nhập họ và tên"
-              required
-            />
-          </div>
+<div class="editor-grid">
 
-          <div class="form-group">
-            <label>Email</label>
-            <input
-              name="email"
-              [(ngModel)]="form.email"
-              type="email"
-              placeholder="example@email.com"
-            />
-          </div>
+  <h3 class="editor-wide editor-title">Thông tin độc giả</h3>
 
-          <div class="form-group">
-            <label>Số điện thoại</label>
-            <input
-              name="phone"
-              [(ngModel)]="form.phone"
-              placeholder="Nhập số điện thoại"
-            />
-          </div>
+  <div class="form-group">
+    <label>Họ và tên</label>
+    <input name="fullName" [(ngModel)]="form.fullName"
+      placeholder="Nhập họ và tên" required maxlength="150">
+  </div>
 
-          <div class="form-group">
-            <label>Đối tượng</label>
-            <select name="readerType" [(ngModel)]="form.readerType">
-              <option value="STUDENT">Sinh viên</option>
-              <option value="LECTURER">Giảng viên</option>
-            </select>
-          </div>
+  <div class="form-group">
+    <label>Đối tượng</label>
+    <select name="readerType" [(ngModel)]="form.readerType">
+      <option value="STUDENT">Sinh viên</option>
+      <option value="LECTURER">Giảng viên</option>
+    </select>
+  </div>
 
-          <div class="form-group">
-            <label>Trạng thái thẻ</label>
-            <select name="cardStatus" [(ngModel)]="form.cardStatus">
-              <option value="ACTIVE">Hoạt động</option>
-              <option value="SUSPENDED">Tạm khóa</option>
-              <option value="EXPIRED">Hết hạn</option>
-            </select>
-          </div>
+  <div class="form-group">
+    <label>Email</label>
+    <input name="email" [(ngModel)]="form.email" type="email"
+      [required]="!dangSua"
+      placeholder="example@email.com">
+  </div>
 
-          <div class="form-group">
-            <label>User ID (nếu liên kết tài khoản)</label>
-            <input
-              name="userId"
-              [(ngModel)]="form.userId"
-              type="number"
-              placeholder="Nhập User ID"
-            />
-          </div>
+  <div class="form-group">
+    <label>Số điện thoại</label>
+    <input name="phone" [(ngModel)]="form.phone"
+      type="tel" placeholder="Nhập số điện thoại">
+  </div>
 
-          <p class="msg" *ngIf="loi">{{ loi }}</p>
+  @if (!dangSua) {
+
+    <h3 class="editor-wide editor-title">Thông tin đăng nhập</h3>
+
+    <div class="form-group editor-wide">
+      <label>Tên đăng nhập</label>
+      <input name="newUsername" [(ngModel)]="newUsername"
+        required minlength="3" maxlength="50"
+        pattern="[a-zA-Z0-9._-]+"
+        placeholder="Nhập tên đăng nhập">
+    </div>
+
+    <div class="form-group">
+      <label>Mật khẩu</label>
+      <input name="newPassword" [(ngModel)]="newPassword"
+        type="password" required minlength="8" maxlength="72"
+        autocomplete="new-password"
+        placeholder="Tối thiểu 8 ký tự">
+    </div>
+
+    <div class="form-group">
+      <label>Xác nhận mật khẩu</label>
+      <input name="confirmPassword" [(ngModel)]="confirmPassword"
+        type="password" required autocomplete="new-password"
+        placeholder="Nhập lại mật khẩu">
+    </div>
+
+  }
+
+  @if (dangSua) {
+    <div class="form-group editor-wide">
+      <label>Trạng thái thẻ</label>
+      <select name="cardStatus" [(ngModel)]="form.cardStatus">
+        <option value="ACTIVE">Hoạt động</option>
+        <option value="SUSPENDED">Tạm khóa</option>
+        <option value="EXPIRED">Hết hạn</option>
+      </select>
+    </div>
+  }
+
+</div>
+
+<p class="msg" *ngIf="loi">{{ loi }}</p>
 
           <div class="modal-footer">
             <button
               type="button"
               class="btn-cancel"
-              (click)="hien = false"
+              [disabled]="saving"
+              (click)="closeEditor()"
             >
               Hủy
             </button>
 
-            <button type="submit" class="btn-primary">
-              Lưu thông tin
+            <button type="submit" class="btn-primary" [disabled]="saving">
+              {{ saving ? 'Đang lưu...' : 'Lưu thông tin' }}
             </button>
           </div>
 
@@ -875,6 +901,48 @@ import { DocGiaData } from '../core/models';
       margin: 0;
     }
 
+    .modal.editor-modal {
+      width: min(740px, 100%);
+      padding: 28px;
+    }
+
+    .editor-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .editor-wide {
+      grid-column: 1 / -1;
+    }
+
+    .editor-title {
+      margin: 8px 0 0;
+      padding-top: 12px;
+      border-top: 1px solid #e7edf3;
+      color: #17365d;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .linked-account {
+      background: #edf4ff;
+      color: #245b9e;
+      padding: 12px;
+      border-radius: 8px;
+      margin: 0;
+    }
+
+    @media (max-width: 650px) {
+      .editor-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .modal.editor-modal {
+        padding: 20px;
+      }
+    }
+
     /* CHI TIẾT ĐỘC GIẢ */
     .detail-modal {
       width: min(550px, 100%);
@@ -1004,6 +1072,53 @@ export class DocGia implements OnInit {
   hien = false;
   dangSua = false;
   id = 0;
+  accounts: ReaderAccountOption[] = [];
+  accountLoading = false;
+  accountError = '';
+  saving = false;
+  originalUserId: number | null = null;
+  newUsername = '';
+  newPassword = '';
+  confirmPassword = '';
+
+  get canCreateAccount(): boolean { return this.auth.coVaiTro('ADMIN'); }
+
+  linkedUsername(): string {
+    return this.accounts.find(a => String(a.userId) === String(this.originalUserId))?.username
+      ?? 'Tài khoản đã liên kết';
+  }
+
+  loadAccounts(): void {
+    if (this.accountLoading) return;
+    this.accountLoading = true;
+    this.accountError = '';
+    this.http.get<{ data: ReaderAccountOption[] }>(`${READER_API_URL}/readers/account-options`)
+      .pipe(timeout({ first: 12000 })).subscribe({
+        next: res => {
+          this.accounts = res.data ?? [];
+          this.accountLoading = false;
+          this.cdr.detectChanges();
+        },
+        error: err => {
+          this.accountLoading = false;
+          this.accounts = [];
+          this.accountError = this.errorText(err, 'Không tải được tài khoản.');
+          this.cdr.detectChanges();
+        },
+      });
+  }
+
+  closeEditor(): void {
+    if (this.saving) return;
+    this.newPassword = '';
+    this.confirmPassword = '';
+    this.hien = false;
+  }
+
+  private errorText(err: any, fallback: string): string {
+    const msg = err?.error?.message;
+    return Array.isArray(msg) ? msg.join(', ') : typeof msg === 'string' ? msg : fallback;
+  }
 
   // Độc giả đang được xem chi tiết
   chiTiet: DocGiaData | null = null;
@@ -1020,7 +1135,9 @@ export class DocGia implements OnInit {
 
   constructor(
     private reader: ReaderService,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    private http: HttpClient,
+    private auth: AuthService
   ) {}
 
   ngOnInit() {
@@ -1093,7 +1210,12 @@ export class DocGia implements OnInit {
 
   // MỞ FORM THÊM
   moTao() {
+    if (!this.canCreateAccount) return;
     this.dangSua = false;
+    this.originalUserId = null;
+    this.newUsername = '';
+    this.newPassword = '';
+    this.confirmPassword = '';
     this.id = 0;
     this.loi = '';
 
@@ -1115,7 +1237,11 @@ export class DocGia implements OnInit {
     this.dangSua = true;
     this.id = d.readerId;
     this.loi = '';
-    this.form = { ...d };
+    this.originalUserId = d.userId ?? null;
+    this.newPassword = '';
+    this.confirmPassword = '';
+    this.form = { ...d, userId: d.userId == null ? null : String(d.userId) };
+    this.loadAccounts();
     this.hien = true;
   }
 
@@ -1142,42 +1268,58 @@ export class DocGia implements OnInit {
 
   // THÊM / CẬP NHẬT ĐỘC GIẢ
   luu() {
+    if (this.saving) return;
     this.loi = '';
-
-    // Lưu lại trạng thái để hiển thị đúng thông báo
     const dangCapNhat = this.dangSua;
-
-    const data = {
-      ...this.form,
-      userId: this.form.userId
-        ? Number(this.form.userId)
-        : null
+    const createAccount = !dangCapNhat;
+    const common = {
+      fullName: String(this.form.fullName ?? '').trim(),
+      email: String(this.form.email ?? '').trim(),
+      phone: String(this.form.phone ?? '').trim(),
+      readerType: this.form.readerType,
     };
+    if (!common.fullName) {
+      this.loi = 'Vui lòng nhập họ và tên.';
+      return;
+    }
+    const userId = this.form.userId == null ? null : Number(this.form.userId);
+    if (createAccount) {
+      if (!this.canCreateAccount) return;
+      if (!/^[a-zA-Z0-9._-]{3,50}$/.test(this.newUsername.trim()) ||
+        this.newPassword.length < 8 || !common.email) {
+        this.loi = 'Kiểm tra tên đăng nhập, mật khẩu tối thiểu 8 ký tự và email.';
+        return;
+      }
+      if (this.newPassword !== this.confirmPassword) {
+        this.loi = 'Mật khẩu xác nhận không khớp.';
+        return;
+      }
+    }
+    this.saving = true;
+    const data = { ...common, cardStatus: this.form.cardStatus, userId };
+    const req = createAccount
+      ? this.http.post(`${AUTH_API_URL}/auth/register-reader`, {
+          ...common, phone: common.phone || undefined,
+          username: this.newUsername.trim(), password: this.newPassword,
+        })
+      : this.http.patch(`${READER_API_URL}/readers/${this.id}/managed`, data);
 
-    const req = dangCapNhat
-      ? this.reader.capNhat(this.id, data)
-      : this.reader.tao(data);
-
-    req.subscribe({
+    req.pipe(timeout({ first: 20000 })).subscribe({
       next: () => {
-        this.hien = false;
-
+        this.saving = false;
+        this.closeEditor();
         this.hienThongBao(
-          dangCapNhat
-            ? 'Cập nhật độc giả thành công!'
-            : 'Thêm độc giả thành công!',
-          'success'
+          dangCapNhat ? 'Cập nhật độc giả thành công!' : 'Thêm độc giả thành công!',
+          'success',
         );
-
         this.tai();
       },
-      error: (e) => {
-        this.loi = e?.error?.message || 'Không lưu được độc giả';
-
+      error: e => {
+        this.saving = false;
+        this.loi = this.errorText(e, 'Chưa xác nhận được kết quả. Kiểm tra danh sách trước khi thử lại.');
         this.hienThongBao(this.loi, 'error');
-
         this.cdr.detectChanges();
-      }
+      },
     });
   }
 }
