@@ -6,6 +6,8 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
+import { lockReader } from '../../common/database/reader-lock.js';
+import { appendNote } from '../../common/utils/append-note.js';
 import {
   FineStatus,
   PaymentMethod,
@@ -67,13 +69,9 @@ export class FinesService {
 
     // 4. Lưu khoản phạt với trạng thái UNPAID (lấy readerId đồng bộ từ vi phạm)
     const creatorInfo = dto.createdBy ?? staffIdFromToken;
-    const noteParts: string[] = [];
-    if (dto.notes) {
-      noteParts.push(dto.notes);
-    }
-    if (creatorInfo) {
-      noteParts.push(`Lập bởi thủ thư ID: ${creatorInfo}`);
-    }
+    const notes = creatorInfo
+      ? appendNote(dto.notes, `Lập bởi thủ thư ID: ${creatorInfo}`)
+      : (dto.notes ?? null);
 
     const fine = this.fineRepo.create({
       fineCode: this.generateFineCode(),
@@ -85,7 +83,7 @@ export class FinesService {
       paymentMethod: null,
       paidAt: null,
       collectedBy: null,
-      notes: noteParts.length > 0 ? noteParts.join(' | ') : null,
+      notes,
     });
 
     try {
@@ -245,11 +243,34 @@ export class FinesService {
     dto: UpdateFinePaymentDto,
     staffIdFromToken?: number,
   ) {
+    // Chỉ coi là nộp đủ khi người thu ghi rõ số tiền hoặc chọn PAID
+    if (dto.status === FineStatus.UNPAID) {
+      throw new BadRequestException(
+        'Không thể chuyển khoản phạt về trạng thái UNPAID.',
+      );
+    }
+    if (
+      dto.paidAmount === undefined &&
+      dto.status !== FineStatus.PAID &&
+      dto.status !== FineStatus.WAIVED
+    ) {
+      throw new BadRequestException('Vui lòng nhập số tiền thanh toán.');
+    }
+
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
 
     try {
+      // Khóa trước rồi mới đọc số tiền đã nộp, để hai lần thu cùng lúc không ghi đè nhau
+      const fineOwner = await queryRunner.manager.findOne(Fine, {
+        where: { id: String(id) },
+        select: { id: true, readerId: true },
+      });
+      if (fineOwner) {
+        await lockReader(queryRunner.manager, fineOwner.readerId);
+      }
+
       const fine = await queryRunner.manager.findOne(Fine, {
         where: { id: String(id) },
         relations: { violation: true },
@@ -285,9 +306,7 @@ export class FinesService {
         fine.status = FineStatus.WAIVED;
         fine.collectedBy = collectorId;
         if (dto.notes) {
-          fine.notes = fine.notes
-            ? `${fine.notes} | Miễn/Hủy phạt: ${dto.notes}`
-            : `Miễn/Hủy phạt: ${dto.notes}`;
+          fine.notes = appendNote(fine.notes, `Miễn/Hủy phạt: ${dto.notes}`);
         }
 
         const savedWaived = await queryRunner.manager.save(Fine, fine);
@@ -307,7 +326,7 @@ export class FinesService {
       }
 
       // Trường hợp 2: Ghi nhận thanh toán (PAID hoặc PARTIALLY_PAID)
-      // Nếu không truyền paidAmount và status = PAID (hoặc mặc định), thanh toán toàn bộ số tiền còn nợ
+      // Nếu không truyền paidAmount và status = PAID, thanh toán toàn bộ số tiền còn nợ
       const additionalPayment =
         dto.paidAmount !== undefined ? Number(dto.paidAmount) : remainingAmount;
 
@@ -335,9 +354,7 @@ export class FinesService {
       fine.collectedBy = collectorId;
 
       if (dto.notes) {
-        fine.notes = fine.notes
-          ? `${fine.notes} | Thanh toán: ${dto.notes}`
-          : dto.notes;
+        fine.notes = appendNote(fine.notes, dto.notes, 'Thanh toán');
       }
 
       const savedFine = await queryRunner.manager.save(Fine, fine);
@@ -371,10 +388,10 @@ export class FinesService {
   private formatFineResponse(fine: Fine) {
     const amount = Number(fine.amount);
     const paidAmount = Number(fine.paidAmount);
-    const remainingAmount = Math.max(
-      0,
-      Number((amount - paidAmount).toFixed(2)),
-    );
+    const remainingAmount =
+      fine.status === FineStatus.WAIVED
+        ? 0
+        : Math.max(0, Number((amount - paidAmount).toFixed(2)));
 
     return {
       ...fine,

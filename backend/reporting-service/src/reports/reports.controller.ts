@@ -1,5 +1,5 @@
 
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Headers } from '@nestjs/common';
 import { ReportsService } from './reports.service';
 
 @Controller('reports')
@@ -7,8 +7,8 @@ export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}
 
   @Get('overview')
-  getOverview() {
-    return this.reportsService.getOverview();
+  getOverview(@Headers('authorization') authHeader?: string) {
+    return this.reportsService.getOverview(authHeader);
   }
 
   @Get('books')
@@ -22,23 +22,23 @@ export class ReportsController {
   }
 
   @Get('loans')
-  getLoans() {
-    return this.reportsService.getLoans();
+  getLoans(@Headers('authorization') authHeader?: string) {
+    return this.reportsService.getLoans(authHeader);
   }
 
   @Get('overdue')
-  getOverdue() {
-    return this.reportsService.getOverdue();
+  getOverdue(@Headers('authorization') authHeader?: string) {
+    return this.reportsService.getOverdue(authHeader);
   }
 
   @Get('violations')
-  getViolations() {
-    return this.reportsService.getViolations();
+  getViolations(@Headers('authorization') authHeader?: string) {
+    return this.reportsService.getViolations(authHeader);
   }
 
   @Get('fines')
-  getFines() {
-    return this.reportsService.getFines();
+  getFines(@Headers('authorization') authHeader?: string) {
+    return this.reportsService.getFines(authHeader);
   }
 
   @Get('inventory')

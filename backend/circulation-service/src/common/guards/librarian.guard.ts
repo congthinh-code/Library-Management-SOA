@@ -3,70 +3,87 @@ import {
   ExecutionContext,
   ForbiddenException,
   Injectable,
+  UnauthorizedException,
 } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { RpcException } from '@nestjs/microservices';
 
+/** Payload do Auth Service ký khi đăng nhập. */
+export interface AuthenticatedUser {
+  sub: string;
+  username?: string;
+  roles: string[];
+}
+
+const STAFF_ROLES = ['LIBRARIAN', 'ADMIN', 'STAFF'];
+
+/**
+ * Chỉ cho thủ thư và quản trị viên đi qua.
+ * Danh tính và vai trò chỉ lấy từ JWT đã xác minh chữ ký và hạn dùng,
+ * không đọc từ header x-user-role / x-user-id vì client tự đặt được.
+ */
 @Injectable()
 export class LibrarianGuard implements CanActivate {
-  private readonly allowedRoles = ['LIBRARIAN', 'ADMIN', 'STAFF'];
+  constructor(private readonly jwtService: JwtService) {}
 
-  canActivate(context: ExecutionContext): boolean {
-    const request = context.switchToHttp().getRequest();
-    const extractedRoles = new Set<string>();
-
-    // 1. Lấy role từ header x-user-role (nếu gọi qua API Gateway)
-    const headerRole = request.headers['x-user-role'];
-    if (typeof headerRole === 'string' && headerRole.trim()) {
-      headerRole
-        .split(',')
-        .map((r) => r.trim().toUpperCase())
-        .forEach((r) => extractedRoles.add(r));
-    }
-
-    // 2. Giải mã payload từ JWT Bearer token (nếu client gửi trực tiếp token)
-    const authHeader = request.headers['authorization'];
-    if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
-      const token = authHeader.slice(7).trim();
-      const payload = this.decodeJwtPayload(token);
-      if (payload) {
-        if (typeof payload.role === 'string') {
-          extractedRoles.add(payload.role.toUpperCase());
-        }
-        if (Array.isArray(payload.roles)) {
-          payload.roles.forEach((r: unknown) => {
-            if (typeof r === 'string') {
-              extractedRoles.add(r.toUpperCase());
-            }
-          });
-        }
-        // Gắn thông tin user vào request để controller/service có thể tái sử dụng
-        request.user = payload;
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    // Lệnh TCP (create_loan) mang token trong payload.authorization.
+    if (context.getType() === 'rpc') {
+      const payload = context.switchToRpc().getData();
+      try {
+        await this.verifyStaff(payload?.authorization);
+      } catch (error) {
+        throw new RpcException((error as Error).message);
       }
+      return true;
     }
 
-    const hasPermission = Array.from(extractedRoles).some((role) =>
-      this.allowedRoles.includes(role),
-    );
-
-    if (!hasPermission) {
-      throw new ForbiddenException(
-        'Bạn không có quyền thực hiện thao tác này. Chỉ thủ thư (LIBRARIAN) hoặc quản trị viên (ADMIN) mới được phê duyệt/từ chối yêu cầu gia hạn.',
-      );
-    }
-
+    const request = context.switchToHttp().getRequest();
+    request.user = await this.verifyStaff(request.headers.authorization);
     return true;
   }
 
-  private decodeJwtPayload(token: string): Record<string, any> | null {
-    try {
-      const parts = token.split('.');
-      if (parts.length !== 3) {
-        return null;
-      }
-      const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-      const jsonStr = Buffer.from(base64, 'base64').toString('utf8');
-      return JSON.parse(jsonStr);
-    } catch {
-      return null;
+  private async verifyStaff(authHeader: unknown): Promise<AuthenticatedUser> {
+    const token =
+      typeof authHeader === 'string'
+        ? /^Bearer +(\S+)$/i.exec(authHeader)?.[1]
+        : undefined;
+    if (!token) {
+      throw new UnauthorizedException('Vui lòng đăng nhập.');
     }
+
+    let payload: Record<string, unknown>;
+    try {
+      payload = await this.jwtService.verifyAsync(token, {
+        algorithms: ['HS256'],
+      });
+    } catch {
+      throw new UnauthorizedException(
+        'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.',
+      );
+    }
+
+    const userId = Number(payload.sub);
+    if (!Number.isSafeInteger(userId) || userId <= 0) {
+      throw new UnauthorizedException('Mã tài khoản trong token không hợp lệ.');
+    }
+
+    const roles = Array.isArray(payload.roles)
+      ? payload.roles
+          .filter((role): role is string => typeof role === 'string')
+          .map((role) => role.toUpperCase())
+      : [];
+    if (!roles.some((role) => STAFF_ROLES.includes(role))) {
+      throw new ForbiddenException(
+        'Chỉ thủ thư hoặc quản trị viên được thực hiện thao tác này.',
+      );
+    }
+
+    return {
+      sub: String(userId),
+      username:
+        typeof payload.username === 'string' ? payload.username : undefined,
+      roles,
+    };
   }
 }

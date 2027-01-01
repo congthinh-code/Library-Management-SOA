@@ -21,6 +21,7 @@ import { RejectRenewalDto } from './dto/reject-renewal.dto.js';
 import { RenewalsService } from './renewals.service.js';
 
 @Controller('renewals')
+@UseGuards(LibrarianGuard)
 export class RenewalsController {
   constructor(private readonly renewalsService: RenewalsService) {}
 
@@ -52,7 +53,6 @@ export class RenewalsController {
   }
 
   @Patch(':id/approve')
-  @UseGuards(LibrarianGuard)
   async approve(
     @Param('id') id: string,
     @Body() dto: ApproveRenewalDto,
@@ -67,7 +67,6 @@ export class RenewalsController {
   }
 
   @Patch(':id/reject')
-  @UseGuards(LibrarianGuard)
   async reject(
     @Param('id') id: string,
     @Body() dto: RejectRenewalDto,

@@ -109,6 +109,12 @@ export interface ReturnedItem {
   returnDate: string;
   returnCondition: ReturnCondition;
   status: LoanDetailStatus;
+  heldFor?: {
+    reservationId: string;
+    reservationCode: string;
+    readerId: number;
+    expiresAt: string;
+  } | null;
 }
 
 export interface CreateReturnResponse {
@@ -215,7 +221,14 @@ export interface RenewalListResponse {
 }
 
 export interface RenewalDetailResponse {
-  data: RenewalRequest;
+  data: RenewalRequest & {
+    lateFine?: {
+      fineId: string;
+      fineCode: string;
+      overdueDays: number;
+      amount: number;
+    } | null;
+  };
 }
 
 export interface RenewalQuery {

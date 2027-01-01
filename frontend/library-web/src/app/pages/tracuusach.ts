@@ -401,7 +401,7 @@ export class TraCuuSach implements OnInit {
     this.portal.requestBorrow(book.id).pipe(
       timeout({ first: 18000 }), takeUntilDestroyed(this.destroyRef), finalize(() => this.reserveBusy.set(false))
     ).subscribe({
-      next: () => this.reserveMessage.set('Đăng ký mượn thành công. Hãy đến thư viện nhận sách.'),
+      next: res => this.reserveMessage.set(res.message || 'Đăng ký mượn thành công. Hãy đến thư viện nhận sách.'),
       error: e => {
         this.reserveWarning.set(e?.status === 409);
         this.reserveError.set(extractCatalogError(e, 'Chưa xác nhận được yêu cầu. Kiểm tra danh sách yêu cầu trước khi thử lại.'));

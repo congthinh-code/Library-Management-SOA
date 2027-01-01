@@ -46,7 +46,7 @@ export class ReportsService {
     return this.readerClientService.getReadersSummary();
   }
 
-  async getOverview() {
+  async getOverview(authHeader?: string) {
     const [
       booksResult,
       copiesResult,
@@ -57,8 +57,8 @@ export class ReportsService {
       this.catalogClientService.getBooksSummary(),
       this.catalogClientService.getCopiesSummary(),
       this.readerClientService.getReadersSummary(),
-      this.circulationClientService.getReturnsSummary(),
-      this.circulationClientService.getLoansSummary(),
+      this.circulationClientService.getReturnsSummary(authHeader),
+      this.circulationClientService.getLoansSummary(authHeader),
     ]);
 
     return {
@@ -98,20 +98,20 @@ export class ReportsService {
     };
   }
 
-  async getLoans() {
-    return this.circulationClientService.getLoansSummary();
+  async getLoans(authHeader?: string) {
+    return this.circulationClientService.getLoansSummary(authHeader);
   }
 
-  async getOverdue() {
-    return this.circulationClientService.getOverdueSummary();
+  async getOverdue(authHeader?: string) {
+    return this.circulationClientService.getOverdueSummary(authHeader);
   }
 
-  async getViolations() {
-    return this.circulationClientService.getViolationsSummary();
+  async getViolations(authHeader?: string) {
+    return this.circulationClientService.getViolationsSummary(authHeader);
   }
 
-  async getFines() {
-    return this.circulationClientService.getFinesSummary();
+  async getFines(authHeader?: string) {
+    return this.circulationClientService.getFinesSummary(authHeader);
   }
 
   async getInventory() {

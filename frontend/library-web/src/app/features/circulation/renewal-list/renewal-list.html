@@ -45,7 +45,7 @@
       </button>
     </div>
 
-    @if (error()) {
+    @if (error() && !selectedRenewal()) {
       <p class="alert err">{{ error() }}</p>
     }
 
@@ -213,12 +213,21 @@
             <input
               id="approvedDueDate"
               type="date"
+              [min]="dateRange()?.min ?? ''"
+              [max]="dateRange()?.max ?? ''"
               [(ngModel)]="approvedDueDate"
             />
 
             <small>
-              Có thể giữ nguyên ngày đề xuất hoặc điều chỉnh theo chính sách gia hạn.
+              Tối đa {{ maxDays }} ngày, muộn nhất {{ dinhDangNgay(dateRange()?.max) }}.
+              Hạn trả là hết ngày được chọn.
             </small>
+
+            @if (dateRange()?.soNgayTre; as soNgay) {
+              <small class="late-note">
+                Sách đang trễ {{ soNgay }} ngày. Khi duyệt, hệ thống sẽ lập khoản phạt cho những ngày này.
+              </small>
+            }
           </div>
 
           <div class="form-group">
@@ -234,6 +243,10 @@
             ></textarea>
           </div>
         </div>
+
+        @if (error()) {
+          <p class="alert err modal-error" role="alert">{{ error() }}</p>
+        }
 
         <div class="modal-footer">
           <button

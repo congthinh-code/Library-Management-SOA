@@ -69,6 +69,13 @@
       <p class="alert success">{{ success() }}</p>
     }
 
+    @for (item of heldItems(); track item.bookCopyId) {
+      <p class="alert hold-note">
+        Để riêng bản sao {{ item.bookCopyId }}: độc giả #{{ item.heldFor?.readerId }} đã đặt trước
+        ({{ item.heldFor?.reservationCode }}), giữ đến {{ item.heldFor?.expiresAt | date:'dd/MM/yyyy HH:mm' }}.
+      </p>
+    }
+
   </section>
 
   <!-- THÔNG TIN PHIẾU MƯỢN ĐÃ TÌM -->

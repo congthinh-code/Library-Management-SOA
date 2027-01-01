@@ -8,12 +8,15 @@ import {
   Param,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
+import { LibrarianGuard } from '../../common/guards/librarian.guard.js';
 import { CreateReturnDto } from './dto/create-return.dto.js';
 import { QueryReturnsDto } from './dto/query-returns.dto.js';
 import { ReturnsService } from './returns.service.js';
 
 @Controller('returns')
+@UseGuards(LibrarianGuard)
 export class ReturnsController {
   constructor(private readonly returnsService: ReturnsService) {}
 

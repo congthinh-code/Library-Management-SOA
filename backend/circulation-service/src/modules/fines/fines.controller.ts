@@ -19,11 +19,11 @@ import { UpdateFinePaymentDto } from './dto/update-fine-payment.dto.js';
 import { FinesService } from './fines.service.js';
 
 @Controller('fines')
+@UseGuards(LibrarianGuard)
 export class FinesController {
   constructor(private readonly finesService: FinesService) {}
 
   @Post()
-  @UseGuards(LibrarianGuard)
   @HttpCode(HttpStatus.CREATED)
   async create(@Body() dto: CreateFineDto, @Req() req: any) {
     const tokenStaffId = req.user?.sub ?? req.user?.userId ?? req.user?.id;
@@ -57,7 +57,6 @@ export class FinesController {
   }
 
   @Patch(':id/payment')
-  @UseGuards(LibrarianGuard)
   async updatePayment(
     @Param('id') id: string,
     @Body() dto: UpdateFinePaymentDto,

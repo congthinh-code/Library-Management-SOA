@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ReservationsModule } from '../reservations/reservations.module.js';
 import { IntegrationModule } from '../../integration/integration.module.js';
 import { Fine } from '../fines/entities/fine.entity.js';
 import { Violation } from '../fines/entities/violation.entity.js';
@@ -12,6 +13,7 @@ import { ReturnsService } from './returns.service.js';
   imports: [
     TypeOrmModule.forFeature([Loan, LoanDetail, Violation, Fine]),
     IntegrationModule,
+    ReservationsModule,
   ],
   controllers: [ReturnsController],
   providers: [ReturnsService],
