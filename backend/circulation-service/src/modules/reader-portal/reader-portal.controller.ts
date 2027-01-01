@@ -79,7 +79,7 @@ export class ReaderPortalController {
   async requestBorrow(@Headers('authorization') auth: string, @Body() dto: MyReservationDto) {
     const me = await this.reader.getCurrentReader(auth);
     return this.reservations.createReservation(
-      { bookId: dto.bookId, readerId: me.id, notes: 'Đăng ký mượn trực tuyến' },
+      { bookId: dto.bookId, readerId: me.id },
       auth, me, 'BORROW_REQUEST',
     );
   }
@@ -97,7 +97,7 @@ export class ReaderPortalController {
       reservationId: request.id,
       staffId,
       items: [{ bookCopyId: dto.bookCopyId }],
-    }, undefined, auth, true);
+    }, undefined, auth);
   }
 
   private async verifyStaff(auth?: string): Promise<number> {

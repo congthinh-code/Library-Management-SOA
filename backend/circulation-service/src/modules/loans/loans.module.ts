@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoanAccessGuard } from '../../common/guards/loan-access.guard.js';
+import { ReservationsModule } from '../reservations/reservations.module.js';
 import { IntegrationModule } from '../../integration/integration.module.js';
 import { Fine } from '../fines/entities/fine.entity.js';
 import { Violation } from '../fines/entities/violation.entity.js';
@@ -22,6 +23,7 @@ import { LoansService } from './loans.service.js';
       RenewalRequest,
     ]),
     IntegrationModule,
+    ReservationsModule,
   ],
   controllers: [LoansController],
   providers: [LoansService, LoanAccessGuard],

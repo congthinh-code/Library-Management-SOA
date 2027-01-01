@@ -5,6 +5,8 @@ import { Fine } from '../fines/entities/fine.entity.js';
 import { LoanDetail } from '../loans/entities/loan-detail.entity.js';
 import { Reservation } from './entities/reservation.entity.js';
 import { ReservationsController } from './reservations.controller.js';
+import { ReservationQueueService } from './reservation-queue.service.js';
+import { ReservationSweeperService } from './reservation-sweeper.service.js';
 import { ReservationsService } from './reservations.service.js';
 
 @Module({
@@ -13,7 +15,7 @@ import { ReservationsService } from './reservations.service.js';
     IntegrationModule,
   ],
   controllers: [ReservationsController],
-  providers: [ReservationsService],
-  exports: [ReservationsService],
+  providers: [ReservationsService, ReservationQueueService, ReservationSweeperService],
+  exports: [ReservationsService, ReservationQueueService],
 })
 export class ReservationsModule {}

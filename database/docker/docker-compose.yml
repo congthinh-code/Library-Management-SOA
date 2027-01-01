@@ -86,6 +86,7 @@ services:
       DB_DATABASE: LibraryDB
       DB_SCHEMA: auth
       PORT: 3001
+      READER_SERVICE_URL: http://reader-service:3003/api/v1
       JWT_SECRET: change-this-secret-in-env
     depends_on:
       - sqlserver
@@ -110,6 +111,7 @@ services:
       DB_DATABASE: LibraryDB
       DB_SCHEMA: auth
       PORT: 3003
+      AUTH_SERVICE_URL: http://auth-service:3001/api/v1
       JWT_SECRET: change-this-secret-in-env
     depends_on:
       - sqlserver

@@ -8,6 +8,9 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, IsNull, Not, Repository } from 'typeorm';
 import { CIRCULATION_RULES } from '../../common/constants/circulation.constants.js';
+import { lockBooks, lockReader } from '../../common/database/reader-lock.js';
+import { appendNote } from '../../common/utils/append-note.js';
+import { calculateOverdueDays } from '../../common/utils/circulation-date.js';
 import {
   FineStatus,
   LoanDetailStatus,
@@ -21,6 +24,8 @@ import { Fine } from '../fines/entities/fine.entity.js';
 import { Violation } from '../fines/entities/violation.entity.js';
 import { LoanDetail } from '../loans/entities/loan-detail.entity.js';
 import { Loan } from '../loans/entities/loan.entity.js';
+import type { Reservation } from '../reservations/entities/reservation.entity.js';
+import { ReservationQueueService } from '../reservations/reservation-queue.service.js';
 import { CreateReturnDto } from './dto/create-return.dto.js';
 import { QueryReturnsDto } from './dto/query-returns.dto.js';
 
@@ -35,6 +40,7 @@ export class ReturnsService {
     @InjectRepository(LoanDetail)
     private readonly loanDetailRepo: Repository<LoanDetail>,
     private readonly catalogClient: CatalogClientService,
+    private readonly reservationQueue: ReservationQueueService,
   ) {}
 
   async returnBooks(dto: CreateReturnDto, authHeader?: string) {
@@ -47,93 +53,17 @@ export class ReturnsService {
     }
 
     // 2. Kiểm tra phiếu mượn tồn tại
-    const loan = await this.loanRepo.findOne({
+    const loanOwner = await this.loanRepo.findOne({
       where: { id: String(dto.loanId) },
-      relations: {
-        details: true,
-        }
+      select: { id: true, readerId: true },
     });
 
-    if (!loan) {
+    if (!loanOwner) {
       throw new NotFoundException(
         `Không tìm thấy khoản mượn với ID = ${dto.loanId}.`,
       );
     }
 
-    // 3. Đối chiếu từng bản sao với Catalog Service & chi tiết khoản mượn
-    const matchedItems: Array<{
-      detail: LoanDetail;
-      condition: ReturnCondition;
-      notes?: string;
-      targetCatalogStatus: 'AVAILABLE' | 'DAMAGED' | 'LOST';
-    }> = [];
-
-    for (const item of dto.items) {
-      const targetCopyId = String(item.bookCopyId);
-
-      // Xác minh bản sao tồn tại bên Catalog Service
-      const catalogCopy = await this.catalogClient.getCopyById(
-        targetCopyId,
-        authHeader,
-      );
-
-      // Tìm chi tiết khoản mượn tương ứng
-      const detail = loan.details.find(
-        (d) => String(d.bookCopyId) === targetCopyId,
-      );
-
-      if (!detail) {
-        throw new BadRequestException(
-          `Bản sao sách (ID: ${targetCopyId}) không thuộc khoản mượn ${loan.loanCode} (ID: ${loan.id}).`,
-        );
-      }
-
-      // Chặn trả lại sách đã trả hoặc đã báo mất trước đó
-      if (
-        detail.status === LoanDetailStatus.RETURNED ||
-        detail.status === LoanDetailStatus.LOST ||
-        detail.returnDate !== null
-      ) {
-        throw new ConflictException(
-          `Bản sao sách (ID: ${targetCopyId}) đã được xử lý trả trước đó (trạng thái: ${detail.status}).`,
-        );
-      }
-
-      // Kiểm tra trạng thái hiện tại ở cả Circulation và Catalog
-      const allowedDetailStatuses = [
-        LoanDetailStatus.BORROWED,
-        LoanDetailStatus.OVERDUE,
-      ];
-      if (!allowedDetailStatuses.includes(detail.status)) {
-        throw new ConflictException(
-          `Chi tiết khoản mượn của bản sao (ID: ${targetCopyId}) đang ở trạng thái [${detail.status}], không thể trả.`,
-        );
-      }
-
-      if ((catalogCopy.status || '').toUpperCase() !== 'BORROWED') {
-        throw new ConflictException(
-          `Bản sao sách (ID: ${targetCopyId}) trên Catalog Service đang ở trạng thái [${catalogCopy.status}], chưa được ghi nhận đang mượn.`,
-        );
-      }
-
-      const condition = item.condition ?? ReturnCondition.GOOD;
-      let targetCatalogStatus: 'AVAILABLE' | 'DAMAGED' | 'LOST' = 'AVAILABLE';
-      if (condition === ReturnCondition.DAMAGED) {
-        targetCatalogStatus = 'DAMAGED';
-      } else if (condition === ReturnCondition.LOST) {
-        targetCatalogStatus = 'LOST';
-      }
-
-      matchedItems.push({
-        detail,
-        condition,
-        notes: item.notes,
-        targetCatalogStatus,
-      });
-    }
-
-    // 4. Thực thi cập nhật Circulation DB trong Transaction
-    const returnTimestamp = new Date();
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
@@ -143,6 +73,96 @@ export class ReturnsService {
     const updatedDetails: LoanDetail[] = [];
 
     try {
+      // Khóa trước rồi mới đọc trạng thái, để hai yêu cầu trả cùng lúc không cùng đi qua
+      await lockReader(queryRunner.manager, loanOwner.readerId);
+
+      const loan = await queryRunner.manager.findOneOrFail(Loan, {
+        where: { id: loanOwner.id },
+        relations: { details: true },
+      });
+
+      // Sách trả về có thể được chuyển cho người đặt trước, nên khóa cả hàng đợi
+      await lockBooks(
+        queryRunner.manager,
+        loan.details
+          .filter((d) => copyIds.includes(String(d.bookCopyId)))
+          .map((d) => d.bookId),
+      );
+
+      // 3. Đối chiếu từng bản sao với Catalog Service & chi tiết khoản mượn
+      const matchedItems: Array<{
+        detail: LoanDetail;
+        condition: ReturnCondition;
+        notes?: string;
+        targetCatalogStatus: 'AVAILABLE' | 'RESERVED' | 'DAMAGED' | 'LOST';
+      }> = [];
+
+      for (const item of dto.items) {
+        const targetCopyId = String(item.bookCopyId);
+
+        // Xác minh bản sao tồn tại bên Catalog Service
+        const catalogCopy = await this.catalogClient.getCopyById(
+          targetCopyId,
+          authHeader,
+        );
+
+        // Tìm chi tiết khoản mượn tương ứng
+        const detail = loan.details.find(
+          (d) => String(d.bookCopyId) === targetCopyId,
+        );
+
+        if (!detail) {
+          throw new BadRequestException(
+            `Bản sao sách (ID: ${targetCopyId}) không thuộc khoản mượn ${loan.loanCode} (ID: ${loan.id}).`,
+          );
+        }
+
+        // Chặn trả lại sách đã trả hoặc đã báo mất trước đó
+        if (
+          detail.status === LoanDetailStatus.RETURNED ||
+          detail.status === LoanDetailStatus.LOST ||
+          detail.returnDate !== null
+        ) {
+          throw new ConflictException(
+            `Bản sao sách (ID: ${targetCopyId}) đã được xử lý trả trước đó (trạng thái: ${detail.status}).`,
+          );
+        }
+
+        // Kiểm tra trạng thái hiện tại ở cả Circulation và Catalog
+        const allowedDetailStatuses = [
+          LoanDetailStatus.BORROWED,
+          LoanDetailStatus.OVERDUE,
+        ];
+        if (!allowedDetailStatuses.includes(detail.status)) {
+          throw new ConflictException(
+            `Chi tiết khoản mượn của bản sao (ID: ${targetCopyId}) đang ở trạng thái [${detail.status}], không thể trả.`,
+          );
+        }
+
+        if ((catalogCopy.status || '').toUpperCase() !== 'BORROWED') {
+          throw new ConflictException(
+            `Bản sao sách (ID: ${targetCopyId}) trên Catalog Service đang ở trạng thái [${catalogCopy.status}], chưa được ghi nhận đang mượn.`,
+          );
+        }
+
+        const condition = item.condition ?? ReturnCondition.GOOD;
+        let targetCatalogStatus: 'AVAILABLE' | 'DAMAGED' | 'LOST' = 'AVAILABLE';
+        if (condition === ReturnCondition.DAMAGED) {
+          targetCatalogStatus = 'DAMAGED';
+        } else if (condition === ReturnCondition.LOST) {
+          targetCatalogStatus = 'LOST';
+        }
+
+        matchedItems.push({
+          detail,
+          condition,
+          notes: item.notes,
+          targetCatalogStatus,
+        });
+      }
+
+      // 4. Cập nhật Circulation DB
+      const returnTimestamp = new Date();
       for (const entry of matchedItems) {
         const { detail, condition, notes } = entry;
 
@@ -160,7 +180,7 @@ export class ReturnsService {
         updatedDetails.push(savedDetail);
 
         // 5. Kiểm tra phát sinh vi phạm quá hạn
-        const overdueDays = this.calculateOverdueDays(
+        const overdueDays = calculateOverdueDays(
           detail.dueDate,
           returnTimestamp,
         );
@@ -268,9 +288,26 @@ export class ReturnsService {
         : LoanStatus.PARTIALLY_RETURNED;
 
       if (dto.notes) {
-        loan.notes = loan.notes ? `${loan.notes} | Trả sách: ${dto.notes}` : dto.notes;
+        loan.notes = appendNote(loan.notes, dto.notes, 'Trả sách');
       }
       await queryRunner.manager.save(Loan, loan);
+
+      // Sách còn tốt được giữ cho người đặt trước đầu tiên của đầu sách đó
+      const heldReservations = new Map<string, Reservation>();
+      for (const entry of matchedItems) {
+        if (entry.targetCatalogStatus !== 'AVAILABLE') continue;
+        const copyId = String(entry.detail.bookCopyId);
+        const next = await this.reservationQueue.holdForNext(
+          queryRunner.manager,
+          entry.detail.bookId,
+          copyId,
+          authHeader,
+        );
+        if (next) {
+          entry.targetCatalogStatus = 'RESERVED';
+          heldReservations.set(copyId, next);
+        }
+      }
 
       // 8. Đồng bộ trạng thái bản sao sang Catalog Service trước khi commit
       // Nếu Catalog Service lỗi, toàn bộ transaction sẽ rollback để đảm bảo nhất quán dữ liệu
@@ -322,6 +359,7 @@ export class ReturnsService {
             returnDate: d.returnDate,
             returnCondition: d.returnCondition,
             status: d.status,
+            heldFor: this.toHeldFor(heldReservations.get(String(d.bookCopyId))),
           })),
           violations: createdViolations.map((v) => ({
             id: v.id,
@@ -455,14 +493,15 @@ export class ReturnsService {
     };
   }
 
-  private calculateOverdueDays(dueDate: Date, returnDate: Date): number {
-    const due = new Date(dueDate).getTime();
-    const returned = new Date(returnDate).getTime();
-    if (returned <= due) {
-      return 0;
-    }
-    const diffMs = returned - due;
-    return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+  private toHeldFor(reservation?: Reservation) {
+    return reservation
+      ? {
+          reservationId: reservation.id,
+          reservationCode: reservation.reservationCode,
+          readerId: reservation.readerId,
+          expiresAt: reservation.expiresAt,
+        }
+      : null;
   }
 
   private generateCode(prefix: string): string {

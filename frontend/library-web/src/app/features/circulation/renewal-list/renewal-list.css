@@ -191,6 +191,14 @@
   font-size: 11px;
 }
 
+.form-group .late-note {
+  color: #b42318;
+}
+
+.alert.modal-error {
+  margin: 0 25px 16px;
+}
+
 .modal-footer {
   display: flex;
   justify-content: flex-end;

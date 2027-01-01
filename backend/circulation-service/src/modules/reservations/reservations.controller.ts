@@ -10,13 +10,16 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
+import { LibrarianGuard } from '../../common/guards/librarian.guard.js';
 import { CancelReservationDto } from './dto/cancel-reservation.dto.js';
 import { CreateReservationDto } from './dto/create-reservation.dto.js';
 import { QueryReservationsDto } from './dto/query-reservations.dto.js';
 import { ReservationsService } from './reservations.service.js';
 
 @Controller('reservations')
+@UseGuards(LibrarianGuard)
 export class ReservationsController {
   constructor(private readonly reservationsService: ReservationsService) {}
 

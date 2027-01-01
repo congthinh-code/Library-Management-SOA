@@ -92,7 +92,9 @@
       <form class="modal" role="dialog" aria-modal="true" aria-labelledby="renew-title" (click)="$event.stopPropagation()" (ngSubmit)="submitRenew()" (keydown.escape)="closeForm()">
         <div class="modal-head"><h2 id="renew-title">Yêu cầu gia hạn</h2><button type="button" class="btn-close" [disabled]="busy()" (click)="closeForm()" aria-label="Đóng">×</button></div>
         <strong>{{ bookName(d.bookId) }}</strong><span class="muted">Hạn hiện tại: {{ d.dueDate | date:'dd/MM/yyyy' }}</span>
-        <label class="field">Hạn trả mong muốn <input type="date" name="requestedDate" required [min]="minDate(d)" [(ngModel)]="requestedDate" [disabled]="busy()"></label>
+        <label class="field">Hạn trả mong muốn <input type="date" name="requestedDate" required [min]="range(d).min" [max]="range(d).max" [(ngModel)]="requestedDate" [disabled]="busy()"></label>
+        <span class="muted">Mỗi cuốn được gia hạn 1 lần, tối đa {{ maxDays }} ngày: muộn nhất {{ range(d).max | date:'dd/MM/yyyy' }}.</span>
+        @if (range(d).soNgayTre; as soNgay) { <span class="muted">Sách đang trễ {{ soNgay }} ngày. Những ngày trễ vẫn bị tính phạt khi yêu cầu được duyệt.</span> }
         <label class="field">Lý do (không bắt buộc)<textarea name="reason" maxlength="500" rows="3" [(ngModel)]="reason" [disabled]="busy()"></textarea></label>
         @if (formError()) { <p class="alert err" role="alert">{{ formError() }}</p> }
         <div class="modal-foot"><button type="button" class="btn-secondary" (click)="closeForm()" [disabled]="busy()">Đóng</button><button type="submit" class="btn-primary" [disabled]="busy() || !requestedDate">{{ busy() ? 'Đang gửi...' : 'Gửi yêu cầu' }}</button></div>

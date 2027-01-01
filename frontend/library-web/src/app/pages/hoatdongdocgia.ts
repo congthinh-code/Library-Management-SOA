@@ -9,6 +9,8 @@ import { BookCopyService } from '../core/services/book-copy.service';
 import { BookCopyItem, PagedResponse, extractCatalogError } from '../core/models/catalog.model';
 import { LoanItem, LoanDetailItem, LoanDetailStatus, RenewalRequest, Reservation, Violation, Fine } from '../core/models/circulation.model';
 
+import { RENEWAL_MAX_COUNT, RENEWAL_MAX_DAYS, khoangGiaHan } from '../core/renewal-policy';
+
 type View = 'loans' | 'renewals' | 'reservations' | 'violations' | 'fines';
 
 @Component({
@@ -127,6 +129,7 @@ export class HoatDongDocGia implements OnInit {
 
   canRenew(d: LoanDetailItem): boolean {
     return ['BORROWED', 'OVERDUE'].includes(d.status) && !d.returnDate &&
+      (d.renewalCount ?? 0) < RENEWAL_MAX_COUNT &&
       !(d.renewalRequests ?? []).some(r => (r as {status?: string}).status === 'PENDING');
   }
 
@@ -141,21 +144,19 @@ export class HoatDongDocGia implements OnInit {
     if (!this.busy()) { this.selected.set(null); this.cancelTarget.set(null); this.formError.set(''); }
   }
 
-  minDate(d: LoanDetailItem): string {
-    const date = new Date(d.dueDate);
-    date.setDate(date.getDate() + 1);
-    return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
-  }
+  readonly maxDays = RENEWAL_MAX_DAYS;
+
+  range(d: LoanDetailItem) { return khoangGiaHan(d.dueDate); }
 
   submitRenew(): void {
     const detail = this.selected();
     if (!detail || this.busy()) return;
-    const due = new Date(this.requestedDate + 'T23:59:59');
-    if (!this.requestedDate || !Number.isFinite(due.getTime()) || this.requestedDate < this.minDate(detail) || due <= new Date(detail.dueDate)) {
-      this.formError.set('Chọn ngày trả mong muốn sau ngày đến hạn hiện tại.');
+    const { min, max } = this.range(detail);
+    if (!this.requestedDate || this.requestedDate < min || this.requestedDate > max) {
+      this.formError.set(`Chọn ngày trả trong khoảng cho phép, tối đa ${RENEWAL_MAX_DAYS} ngày.`);
       return;
     }
-    this.mutate(this.api.requestRenewal(detail.id, due.toISOString(), this.reason), 'Đã gửi yêu cầu gia hạn. Theo dõi kết quả ở mục Yêu cầu gia hạn.');
+    this.mutate(this.api.requestRenewal(detail.id, this.requestedDate, this.reason), 'Đã gửi yêu cầu gia hạn. Theo dõi kết quả ở mục Yêu cầu gia hạn.');
   }
 
   confirmCancel(r: Reservation): void {

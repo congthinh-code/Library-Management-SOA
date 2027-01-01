@@ -1,10 +1,14 @@
 
 import {
+  ForbiddenException,
+  HttpException,
   Injectable,
   ServiceUnavailableException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { HttpService } from '@nestjs/axios';
+import type { AxiosError } from 'axios';
 import { firstValueFrom } from 'rxjs';
 
 interface PaginatedResponse<T> {
@@ -42,27 +46,36 @@ export class CirculationClientService {
     );
   }
 
-  private getAuthHeaders() {
-    const token = this.configService.get<string>(
-      'CIRCULATION_SERVICE_TOKEN',
-    );
-
-    if (!token) {
-      throw new Error('CIRCULATION_SERVICE_TOKEN is not configured');
+  // Dùng token của người đang xem báo cáo, để Circulation Service kiểm tra vai trò.
+  private getAuthHeaders(authHeader?: string) {
+    if (!authHeader) {
+      throw new UnauthorizedException('Vui lòng đăng nhập.');
     }
 
-    return {
-      Authorization: `Bearer ${token}`,
-    };
+    return { Authorization: authHeader };
   }
 
-  async getReturnsSummary(): Promise<{ totalReturns: number }> {
+  private toHttpError(error: unknown, message: string): HttpException {
+    if (error instanceof HttpException) return error;
+
+    const status = (error as AxiosError).response?.status;
+    if (status === 401) {
+      return new UnauthorizedException('Phiên đăng nhập không hợp lệ.');
+    }
+    if (status === 403) {
+      return new ForbiddenException('Chỉ thủ thư hoặc quản trị viên được xem báo cáo.');
+    }
+    return new ServiceUnavailableException(message);
+  }
+
+  async getReturnsSummary(authHeader?: string): Promise<{ totalReturns: number }> {
     try {
       const response = await firstValueFrom(
         this.httpService.get<PaginatedResponse<unknown>>(
           `${this.getCirculationUrl()}/returns`,
           {
             params: { page: 1, limit: 1 },
+            headers: this.getAuthHeaders(authHeader),
           },
         ),
       );
@@ -70,21 +83,22 @@ export class CirculationClientService {
       return {
         totalReturns: response.data.meta.total,
       };
-    } catch {
-      throw new ServiceUnavailableException(
+    } catch (error) {
+      throw this.toHttpError(
+        error,
         'Unable to retrieve return statistics from Circulation Service',
       );
     }
   }
 
-  async getLoansSummary(): Promise<{ totalLoans: number }> {
+  async getLoansSummary(authHeader?: string): Promise<{ totalLoans: number }> {
     try {
       const response = await firstValueFrom(
         this.httpService.get<PaginatedResponse<unknown>>(
           `${this.getCirculationUrl()}/loans`,
           {
             params: { page: 1, limit: 1 },
-            headers: this.getAuthHeaders(),
+            headers: this.getAuthHeaders(authHeader),
           },
         ),
       );
@@ -92,14 +106,15 @@ export class CirculationClientService {
       return {
         totalLoans: response.data.meta.total,
       };
-    } catch {
-      throw new ServiceUnavailableException(
+    } catch (error) {
+      throw this.toHttpError(
+        error,
         'Unable to retrieve loan statistics from Circulation Service',
       );
     }
   }
 
-  async getOverdueSummary() {
+  async getOverdueSummary(authHeader?: string) {
     try {
       const response = await firstValueFrom(
         this.httpService.get<PaginatedResponse<unknown>>(
@@ -110,7 +125,7 @@ export class CirculationClientService {
               limit: 1,
               overdueOnly: true,
             },
-            headers: this.getAuthHeaders(),
+            headers: this.getAuthHeaders(authHeader),
           },
         ),
       );
@@ -118,20 +133,22 @@ export class CirculationClientService {
       return {
         totalOverdueLoans: response.data.meta.total,
       };
-    } catch {
-      throw new ServiceUnavailableException(
+    } catch (error) {
+      throw this.toHttpError(
+        error,
         'Unable to retrieve overdue statistics from Circulation Service',
       );
     }
   }
 
-  async getViolationsSummary() {
+  async getViolationsSummary(authHeader?: string) {
     try {
       const firstPage = await firstValueFrom(
         this.httpService.get<PaginatedResponse<ViolationRecord>>(
           `${this.getCirculationUrl()}/violations`,
           {
             params: { page: 1, limit: 100 },
+            headers: this.getAuthHeaders(authHeader),
           },
         ),
       );
@@ -148,6 +165,7 @@ export class CirculationClientService {
             `${this.getCirculationUrl()}/violations`,
             {
               params: { page, limit: 100 },
+              headers: this.getAuthHeaders(authHeader),
             },
           ),
         );
@@ -171,20 +189,22 @@ export class CirculationClientService {
         byType,
         byStatus,
       };
-    } catch {
-      throw new ServiceUnavailableException(
+    } catch (error) {
+      throw this.toHttpError(
+        error,
         'Unable to retrieve violation statistics from Circulation Service',
       );
     }
   }
 
-  async getFinesSummary() {
+  async getFinesSummary(authHeader?: string) {
     try {
       const firstPage = await firstValueFrom(
         this.httpService.get<PaginatedResponse<FineRecord>>(
           `${this.getCirculationUrl()}/fines`,
           {
             params: { page: 1, limit: 100 },
+            headers: this.getAuthHeaders(authHeader),
           },
         ),
       );
@@ -201,6 +221,7 @@ export class CirculationClientService {
             `${this.getCirculationUrl()}/fines`,
             {
               params: { page, limit: 100 },
+              headers: this.getAuthHeaders(authHeader),
             },
           ),
         );
@@ -252,8 +273,9 @@ export class CirculationClientService {
         paidFines,
         waivedFines,
       };
-    } catch {
-      throw new ServiceUnavailableException(
+    } catch (error) {
+      throw this.toHttpError(
+        error,
         'Unable to retrieve fine statistics from Circulation Service',
       );
     }

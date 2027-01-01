@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { JwtModule } from '@nestjs/jwt';
+import { ScheduleModule } from '@nestjs/schedule';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
@@ -19,6 +21,21 @@ import { ReaderPortalModule } from './modules/reader-portal/reader-portal.module
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: ['.env'],
+    }),
+    ScheduleModule.forRoot(),
+    // Cùng JWT_SECRET với Auth Service. Thiếu biến này thì service không khởi động.
+    JwtModule.registerAsync({
+      global: true,
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => {
+        const secret = configService.get<string>('JWT_SECRET')?.trim();
+        if (!secret) {
+          throw new Error(
+            'Thiếu JWT_SECRET. Hãy đặt cùng giá trị với Auth Service trong file .env.',
+          );
+        }
+        return { secret };
+      },
     }),
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],

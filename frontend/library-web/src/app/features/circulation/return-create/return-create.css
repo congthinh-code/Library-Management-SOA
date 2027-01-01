@@ -423,3 +423,8 @@ table input[type="checkbox"] {
     width: 100%;
   }
 }
+
+.hold-note {
+  background: #fff4e5;
+  color: #8a4d00;
+}

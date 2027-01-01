@@ -9,6 +9,7 @@ import {
   CreateReturnRequest,
   LoanItem,
   ReturnCondition,
+  ReturnedItem,
 } from '../../../core/models/circulation.model';
 
 interface ReturnSelection {
@@ -37,6 +38,7 @@ export class ReturnCreate {
   submitting = signal(false);
   error = signal('');
   success = signal('');
+  heldItems = signal<ReturnedItem[]>([]);
 
   constructor(private readonly circulationService: CirculationService) {}
 
@@ -45,6 +47,7 @@ export class ReturnCreate {
 
     this.error.set('');
     this.success.set('');
+    this.heldItems.set([]);
     this.loan.set(null);
     this.selections.set([]);
 
@@ -141,9 +144,12 @@ export class ReturnCreate {
     this.submitting.set(true);
     this.error.set('');
     this.success.set('');
+    this.heldItems.set([]);
 
     this.circulationService.createReturn(request).subscribe({
       next: (res) => {
+        const held = (res.data?.returnedItems ?? []).filter((item) => item.heldFor);
+        this.heldItems.set(held);
         this.success.set(res.message || 'Trả sách thành công.');
         this.loan.set(null);
         this.selections.set([]);

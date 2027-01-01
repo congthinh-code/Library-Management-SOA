@@ -143,6 +143,28 @@ export class CatalogClientService {
     }
   }
 
+  /** ID các bản sao đang ở trên kệ của một đầu sách. */
+  async getAvailableCopyIds(bookId: string, authHeader?: string): Promise<string[]> {
+    try {
+      const response = await firstValueFrom(
+        this.httpService.get(`${this.baseUrl}/books/${bookId}/copies`, {
+          headers: authHeader ? { Authorization: authHeader } : {},
+          timeout: 5000,
+        }),
+      );
+      const copies: BookCopyInfo[] = response.data?.data ?? response.data;
+      if (!Array.isArray(copies)) throw new Error('dữ liệu bản sao không hợp lệ');
+      return copies
+        .filter((copy) => String(copy.status).toUpperCase() === 'AVAILABLE')
+        .map((copy) => String(copy.id));
+    } catch (error) {
+      this.logger.error(
+        `Lỗi lấy bản sao của bookId=${bookId} từ Catalog Service: ${(error as Error).message}`,
+      );
+      throw new BadGatewayException('Không thể kiểm tra bản sao sách từ Catalog Service.');
+    }
+  }
+
   async getCopyById(
     bookCopyId: string,
     authHeader?: string,

@@ -32,6 +32,7 @@ import { LoansService } from './loans.service.js';
 @ApiTags('Loans (Mượn / Trả sách & Lịch sử)')
 @ApiBearerAuth()
 @Controller('loans')
+@UseGuards(LoanAccessGuard)
 export class LoansController {
   constructor(private readonly loansService: LoansService) {}
 
@@ -83,7 +84,6 @@ export class LoansController {
   }
 
   @Get()
-  @UseGuards(LoanAccessGuard)
   @ApiOperation({
     summary: 'Danh sách khoản mượn (hỗ trợ phân trang và bộ lọc đa điều kiện)',
   })
@@ -95,7 +95,6 @@ export class LoansController {
   }
 
   @Get('reader/:readerId')
-  @UseGuards(LoanAccessGuard)
   @ApiOperation({
     summary: 'Tra cứu toàn bộ lịch sử hoạt động mượn sách của độc giả',
   })
@@ -114,7 +113,6 @@ export class LoansController {
   }
 
   @Get(':id')
-  @UseGuards(LoanAccessGuard)
   @ApiOperation({
     summary: 'Chi tiết một khoản mượn',
   })

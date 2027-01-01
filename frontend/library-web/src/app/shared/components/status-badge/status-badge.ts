@@ -25,7 +25,9 @@ export class StatusBadge {
   label(): string {
     switch (this.status()) {
       case 'AVAILABLE': return 'Sẵn sàng';
+      case 'BORROWED':
       case 'ON_LOAN': return 'Đang mượn';
+      case 'RESERVED':
       case 'ON_HOLD': return 'Đang giữ';
       case 'DAMAGED': return 'Hư hỏng';
       case 'LOST': return 'Mất';
@@ -36,6 +38,7 @@ export class StatusBadge {
   statusClass(): string {
     switch (this.status()) {
       case 'AVAILABLE': return 'avail';
+      case 'BORROWED':
       case 'ON_LOAN': return 'loan';
       case 'ON_HOLD': return 'hold';
       case 'DAMAGED':

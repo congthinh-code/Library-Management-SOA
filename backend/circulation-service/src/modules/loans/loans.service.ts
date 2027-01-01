@@ -9,8 +9,9 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomInt } from 'crypto';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { CIRCULATION_RULES } from '../../common/constants/circulation.constants.js';
+import { lockBooks, lockReader } from '../../common/database/reader-lock.js';
 import {
   FineStatus,
   LoanDetailStatus,
@@ -27,6 +28,7 @@ import { Fine } from '../fines/entities/fine.entity.js';
 import { Violation } from '../fines/entities/violation.entity.js';
 import { RenewalRequest } from '../renewals/entities/renewal-request.entity.js';
 import { Reservation } from '../reservations/entities/reservation.entity.js';
+import { ReservationQueueService } from '../reservations/reservation-queue.service.js';
 import { CreateLoanDto } from './dto/create-loan.dto.js';
 import {
   CreateLoanEnvelopeResponseDto,
@@ -62,6 +64,7 @@ export class LoansService {
     private readonly renewalRepository: Repository<RenewalRequest>,
     private readonly readerClient: ReaderClientService,
     private readonly catalogClient: CatalogClientService,
+    private readonly reservationQueue: ReservationQueueService,
   ) {}
 
   // =========================================================================
@@ -72,7 +75,6 @@ export class LoansService {
     dto: CreateLoanDto,
     idempotencyKey?: string,
     authHeader?: string,
-    portalFulfillment = false,
   ): Promise<CreateLoanEnvelopeResponseDto> {
     // 0. Kiểm tra Idempotency-Key chống tạo giao dịch trùng khi client retry
     if (idempotencyKey) {
@@ -126,10 +128,10 @@ export class LoansService {
       );
     }
 
-    // Xác nhận giao sách từ Reader Portal: chỉ một bản sao đúng đầu sách.
+    // Giao sách theo yêu cầu đã đăng ký: chỉ một bản sao, đúng đầu sách.
     let expectedReservation: Reservation | null = null;
-    if (portalFulfillment) {
-      if (!dto.reservationId || dto.items.length !== 1) {
+    if (dto.reservationId) {
+      if (dto.items.length !== 1) {
         throw new BadRequestException('Chọn đúng một bản sao cho yêu cầu.');
       }
       expectedReservation = await this.reservationRepository.findOne({
@@ -165,20 +167,6 @@ export class LoansService {
       verifiedCopies.set(item.bookCopyId, copyInfo);
     }
 
-    if (portalFulfillment && expectedReservation) {
-      const alreadyBorrowing = await this.loanDetailRepository
-        .createQueryBuilder('detail')
-        .innerJoin('detail.loan', 'loan')
-        .where('loan.readerId = :readerId', { readerId: dto.readerId })
-        .andWhere('detail.bookId = :bookId', { bookId: expectedReservation.bookId })
-        .andWhere('detail.status IN (:...statuses)', {
-          statuses: [LoanDetailStatus.BORROWED, LoanDetailStatus.OVERDUE],
-        }).getCount();
-      if (alreadyBorrowing > 0) {
-        throw new ConflictException('Độc giả đang mượn đầu sách này.');
-      }
-    }
-
     // 4. Thực thi lưu Database trong Transaction SQL + Cập nhật Catalog Service có Bù trừ (Saga)
     const confirmedCatalogCopyIds: string[] = [];
     let sqlCommitted = false;
@@ -188,7 +176,35 @@ export class LoansService {
     await queryRunner.startTransaction();
 
     try {
-      // Nếu mượn từ phiếu đặt trước, kiểm tra và cập nhật trạng thái phiếu đặt trước
+      // Kiểm tra lại điều kiện mượn khi đã có khóa: số sách và nợ phạt có thể vừa thay đổi
+      await lockReader(queryRunner.manager, dto.readerId);
+      await this.validateReaderCirculationEligibility(
+        dto.readerId,
+        dto.items.length,
+        now,
+        queryRunner.manager,
+      );
+
+      const bookIds = [
+        ...new Set([...verifiedCopies.values()].map((copy) => String(copy.bookId))),
+      ];
+      await lockBooks(queryRunner.manager, bookIds);
+
+      if (expectedReservation) {
+        const alreadyBorrowing = await queryRunner.manager
+          .createQueryBuilder(LoanDetail, 'detail')
+          .innerJoin('detail.loan', 'loan')
+          .where('loan.readerId = :readerId', { readerId: dto.readerId })
+          .andWhere('detail.bookId = :bookId', { bookId: expectedReservation.bookId })
+          .andWhere('detail.status IN (:...statuses)', {
+            statuses: [LoanDetailStatus.BORROWED, LoanDetailStatus.OVERDUE],
+          }).getCount();
+        if (alreadyBorrowing > 0) {
+          throw new ConflictException('Độc giả đang mượn đầu sách này.');
+        }
+      }
+
+      // Nếu mượn từ phiếu đặt trước, kiểm tra lại trạng thái phiếu sau khi có khóa
       if (dto.reservationId) {
         const reservation = await queryRunner.manager.findOne(Reservation, {
           where: { id: dto.reservationId },
@@ -214,23 +230,51 @@ export class LoansService {
           );
         }
 
-        if (portalFulfillment) {
-          if (!expectedReservation || reservation.status !== expectedReservation.status
-            || String(reservation.bookCopyId) !== String(expectedReservation.bookCopyId)) {
-            throw new ConflictException('Yêu cầu vừa thay đổi. Vui lòng làm mới.');
-          }
-          const changed = await queryRunner.manager.update(Reservation,
-            { id: reservation.id, status: expectedReservation.status },
-            { status: ReservationStatus.FULFILLED, fulfilledAt: now,
-              bookCopyId: dto.items[0].bookCopyId },
+        if (
+          !expectedReservation ||
+          reservation.status !== expectedReservation.status ||
+          String(reservation.bookCopyId) !== String(expectedReservation.bookCopyId)
+        ) {
+          throw new ConflictException('Yêu cầu vừa thay đổi. Vui lòng làm mới.');
+        }
+      } else {
+        const ownRequest = await this.reservationQueue.findActiveOfReader(
+          queryRunner.manager,
+          dto.readerId,
+          bookIds,
+        );
+        if (ownRequest) {
+          throw new ConflictException(
+            `Độc giả đã có yêu cầu ${ownRequest.reservationCode} cho đầu sách này. Hãy giao sách từ yêu cầu đó.`,
           );
-          if (changed.affected !== 1) {
-            throw new ConflictException('Yêu cầu đã được xử lý. Vui lòng làm mới.');
-          }
-        } else {
-          reservation.status = ReservationStatus.FULFILLED;
-          reservation.fulfilledAt = now;
-          await queryRunner.manager.save(Reservation, reservation);
+        }
+      }
+
+      // Sách đã giữ riêng thì giao luôn. Sách trên kệ phải còn đủ cho người đăng ký trước.
+      if (expectedReservation?.status !== ReservationStatus.READY_FOR_PICKUP) {
+        for (const bookId of bookIds) {
+          await this.reservationQueue.assertMayTakeFromShelf(
+            queryRunner.manager,
+            bookId,
+            copyIds.filter((id) => String(verifiedCopies.get(id)!.bookId) === bookId),
+            dto.reservationId,
+            authHeader,
+          );
+        }
+      }
+
+      if (expectedReservation) {
+        const changed = await queryRunner.manager.update(
+          Reservation,
+          { id: expectedReservation.id, status: expectedReservation.status },
+          {
+            status: ReservationStatus.FULFILLED,
+            fulfilledAt: now,
+            bookCopyId: dto.items[0].bookCopyId,
+          },
+        );
+        if (changed.affected !== 1) {
+          throw new ConflictException('Yêu cầu đã được xử lý. Vui lòng làm mới.');
         }
       }
 
@@ -680,9 +724,10 @@ export class LoansService {
     readerId: number,
     requestedBooksCount: number,
     now: Date,
+    manager: EntityManager = this.dataSource.manager,
   ): Promise<void> {
     // 1. Kiểm tra nợ tiền phạt chưa thanh toán
-    const unpaidFinesCount = await this.fineRepository.count({
+    const unpaidFinesCount = await manager.count(Fine, {
       where: {
         readerId,
         status: In([FineStatus.UNPAID, FineStatus.PARTIALLY_PAID]),
@@ -696,8 +741,8 @@ export class LoansService {
     }
 
     // 2. Lấy toàn bộ sách đang mượn của độc giả
-    const activeLoanDetails = await this.loanDetailRepository
-      .createQueryBuilder('detail')
+    const activeLoanDetails = await manager
+      .createQueryBuilder(LoanDetail, 'detail')
       .innerJoin('detail.loan', 'loan')
       .where('loan.readerId = :readerId', { readerId })
       .andWhere('detail.status IN (:...statuses)', {

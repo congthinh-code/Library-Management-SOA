@@ -10,13 +10,17 @@ import {
   Patch,
   Post,
   Query,
+  Req,
+  UseGuards,
 } from '@nestjs/common';
+import { LibrarianGuard } from '../../common/guards/librarian.guard.js';
 import { CreateViolationDto } from './dto/create-violation.dto.js';
 import { QueryViolationsDto } from './dto/query-violations.dto.js';
 import { UpdateViolationDto } from './dto/update-violation.dto.js';
 import { ViolationsService } from './violations.service.js';
 
 @Controller('violations')
+@UseGuards(LibrarianGuard)
 export class ViolationsController {
   constructor(private readonly violationsService: ViolationsService) {}
 
@@ -48,7 +52,15 @@ export class ViolationsController {
   }
 
   @Patch(':id')
-  async update(@Param('id') id: string, @Body() dto: UpdateViolationDto) {
-    return this.violationsService.updateViolation(id, dto);
+  async update(
+    @Param('id') id: string,
+    @Body() dto: UpdateViolationDto,
+    @Req() req: any,
+  ) {
+    return this.violationsService.updateViolation(
+      id,
+      dto,
+      Number(req.user.sub),
+    );
   }
 }
